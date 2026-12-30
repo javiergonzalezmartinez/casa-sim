@@ -37,18 +37,31 @@ Despacho voraz hora a hora: carga todo el excedente hasta llenar y descarga todo
 - Con batería virtual, el valor del excedente se resta de la factura del mes y lo que sobra queda como saldo para los meses siguientes. Sin ella, lo que sobra se pierde.
 - El término de potencia se cuenta aparte (54 €/mes) porque no depende de nada de lo anterior.
 
-## 5. Validación
+## 5. Datos reales (desde diciembre de 2026)
 
-| Dato | Modelo | Real | Error |
+El modelo ya no adivina: `datos/reales.json` trae el consumo y la producción **diarios** medidos por el contador y el inversor de SolarEdge (sitio 1778147). Se descargan con `herramientas/sincronizar.py` y la API v2, que necesita OAuth y rota el `refresh_token` en cada llamada.
+
+- 341 de los 365 días de 2026 tienen medida. Los 24 restantes usan el perfil sintético y se pueden contar en la web.
+- Dentro de cada día, el reparto horario se hace con la forma del modelo (grados-día, COP, geometría solar) escalada al total medido. **Los totales son reales; la forma de la hora es modelada**, y así se dice.
+- La familia se mudó el **1 de julio de 2026**. De ahí en adelante el consumo es suyo (5.445 kWh en 183 días medidos); antes, el histórico es del dueño anterior y sólo sirve de referencia.
+
+## 6. Validación
+
+El modelo sintético del principio, contra lo que mide el contador:
+
+| Dato | Modelo sintético | Medido | Error |
 |---|---|---|---|
-| Consumo en enero | 1.239 kWh | 1.250 kWh | −0,9 % |
-| Consumo en julio | 232 kWh | 220 kWh | +5,5 % |
-| Vertido en julio | 1.183 kWh | ~1.000 kWh | +18,3 % |
-| Pico de demanda | 3,7 kW | 5,4 kW | −31 % |
+| Consumo en enero | 1.239 kWh | 1.783 kWh | −30,5 % |
+| Consumo en julio | 232 kWh | 1.081 kWh | −78,5 % |
+| Consumo en diciembre | 1.209 kWh | 1.329 kWh | −9,0 % |
+| Consumo del año | 6.948 kWh | 11.566 kWh | −39,9 % |
+| Producción del año | 12.086 kWh | 12.071 kWh | +0,1 % |
+
+La producción acertaba; el consumo se quedaba corto por todos lados, y sobre todo en verano: los ~220 kWh de julio que teníamos anotados eran la energía **facturada** de la red, no lo que gasta la casa. Por eso el proyecto pasa a usar el dato medido.
 
 El pico sale bajo porque el modelo promedia cada hora y la captura del inversor es un instante con depuradora, agua caliente y cocina a la vez. Se corrige con datos a 15 minutos.
 
-## 6. Limitaciones
+## 7. Limitaciones
 
 - El consumo es sintético. La tabla de contraste de la web existe para corregirlo con los meses reales.
 - No modela el arranque de la aerotermia ni el consumo de standby del inversor.
@@ -56,9 +69,9 @@ El pico sale bajo porque el modelo promedia cada hora y la captura del inversor 
 - No incluye coche eléctrico. Si llega, es una carga nueva de 2.500-3.500 kWh/año y cambia el resultado de la batería.
 - El saldo de la batería virtual se modela como euros que se arrastran sin caducidad; en la factura real conviene comprobar topes y condiciones.
 
-## 7. Lo siguiente
+## 8. Lo siguiente
 
-1. Sustituir el perfil sintético por la producción real de SolarEdge (CSV o API, ver `datos/LEEME.md`).
-2. Cargar la curva horaria de la distribuidora para validar la demanda.
+1. Bajar días horarios de muestra (primavera, verano, otoño, invierno) y afinar la forma del día, que ahora es modelada.
+2. Completar los 24 días sin dato y traer el histórico desde 2020 como referencia.
 3. Añadir el coche eléctrico como carga configurable.
 4. Comparar el término de potencia con la potencia realmente demandada, cuando haya un invierno de datos.
