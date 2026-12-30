@@ -84,7 +84,7 @@
     var frase = v.pv < 0.05 ? 'Sin sol, la casa gasta ' + kw(gasto) : 'Las placas dan ' + kw(v.pv) + ' y la casa gasta ' + kw(gasto);
     var resto = v.bat > 0.05 ? ' La batería guarda ' + kw(v.bat) + '.' : v.bat < -0.05 ? ' La batería pone ' + kw(-v.bat) + '.' : '';
     resto += v.compra > 0.05 ? ' Compráis ' + kw(v.compra) + '.' : v.vertido > 0.05 ? ' Sobran ' + kw(v.vertido) + ', que van a la red.' : '';
-    id('lectura').innerHTML = '<strong>A las ' + h + ' h.</strong> ' + frase + '.' + resto;
+    id('lectura').innerHTML = '<strong>A las ' + h + ' h.</strong> ' + frase + '.' + resto + (D.medidos && !D.medidos[dia] ? ' <em class="estimado">Este día no tiene medida: es una estimación.</em>' : '');
 
     var pv = serieDia('pv'), casa = serieDia('casa'), coche = serieDia('coche'), compra = serieDia('compra');
     function miles(x) { return x / 1000; }
@@ -380,8 +380,13 @@
       }).join('') + '</tbody></table>';
     id('lectura-resumen').innerHTML = '<strong>' + etiqueta + '.</strong> Se gastan ' + kwh(suma.consumo) + ', las placas dan ' + kwh(suma.placas) +
       ' y se compran ' + kwh(suma.compra) + '. La compra cuesta ' + eur(suma.coste) + (suma.cobrado > 0 ? ' y por verter os pagan ' + eur(suma.cobrado) + '.' : '.');
-    id('nota-resumen').textContent = n === 1 ? 'La columna "al día" y el total son lo mismo cuando el periodo es un día.'
-      : 'La columna "al día" es el total entre ' + n + ' días. Sin impuestos ni término de potencia: eso va en la cifra grande de arriba.';
+    var estimados = 0;
+    for (var dd = desde; dd <= hasta; dd++) if (!D.medidos || !D.medidos[dd]) estimados++;
+    id('nota-resumen').textContent = (n === 1 ? 'La columna "al día" y el total son lo mismo cuando el periodo es un día.'
+      : 'La columna "al día" es el total entre ' + n + ' días. Sin impuestos ni término de potencia: eso va en la cifra grande de arriba.')
+      + (estimados === 0 ? ' Todos los días del periodo tienen medida del contador o del inversor.'
+        : estimados === n ? ' Ningún día del periodo tiene medida: son estimaciones del modelo.'
+        : ' ' + estimados + ' de los ' + n + ' días no tienen medida y van estimados.');
   }
 
   // --- Ideas ---------------------------------------------------------------------------------------
