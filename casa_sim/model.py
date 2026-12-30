@@ -93,6 +93,123 @@ def simular(**cambios):
         "bateria_ciclada_kwh": round(ciclada, 1),
         "factura": factura,
         "coste_total_eur": factura["total_eur"],
+
+from functools import lru_cache
+
+from . import battery, params, precios, profiles, reales, solar, tariffs
+
+CONFIG_POR_DEFECTO = {
+    "pv_kwp": params.POTENCIA_PICO_KWP,
+    "usar_reales": True,
+    "bateria_kwh": 0.0,
+    "tarifa": "naturgy",
+    "carga_flexible": False,
+    "escala_consumo": 1.0,
+    "termino_potencia_eur_mes": params.TERMINO_POTENCIA_EUR_MES,
+}
+
+
+@lru_cache(maxsize=32)
+def _demanda_sintetica(flexible, escala):
+    return tuple(profiles.demanda_horaria_w(flexible=flexible, escala=escala)["total"])
+
+
+@lru_cache(maxsize=16)
+def _produccion_sintetica(kwp):
+    return tuple(solar.produccion_horaria_w(kwp=kwp))
+
+
+@lru_cache(maxsize=2)
+def _reales():
+    return reales.cargar()
+
+
+def _series(cfg):
+    """Series horarias de partida: las medidas si existen, si no las sintéticas.
+
+    Devuelve (consumo, producción, kWp de referencia de esas series).
+    """
+    datos = _reales() if cfg.get("usar_reales", True) else None
+    if datos:
+        consumo = tuple(datos["consumo_w"])
+        if cfg.get("carga_flexible"):
+            consumo = tuple(reales.flexibilizar(list(consumo)))
+        return consumo, tuple(datos["pv_w"]), float(datos["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
+    return (_demanda_sintetica(bool(cfg.get("carga_flexible")), 1.0),
+            _produccion_sintetica(float(cfg["pv_kwp"])), params.POTENCIA_PICO_KWP)
+
+
+@lru_cache(maxsize=2)
+def tarifa_pvpc(anio=None):
+    """Tarifa PVPC con la serie real de precios del año, si está descargada."""
+    anio = anio or params.ANIO_BASE
+    serie = precios.serie_horaria(anio)
+    if not serie:
+        return None
+    valores = [v for v in serie if v]
+    return {
+        "id": "pvpc",
+        "nombre": "PVPC 2.0TD (precio real %d)" % anio,
+        "precio_kwh": None,
+        "precio_medio": round(sum(valores) / len(valores), 5) if valores else 0.15,
+        "precios_serie": serie,
+        "excedente_eur_kwh": 0.0,
+        "excedente_horario": True,
+        "bateria_virtual": False,
+    }
+
+
+def _config(**cambios):
+    cfg = dict(CONFIG_POR_DEFECTO)
+    cfg.update(cambios)
+    return cfg
+
+
+def simular(**cambios):
+    """Simula un año completo y devuelve los indicadores y la factura."""
+    cfg = _config(**cambios)
+    consumo_base, produccion_base, kwp_ref = _series(cfg)
+    escala = float(cfg["escala_consumo"])
+    demanda = [v * escala for v in consumo_base]
+    factor_pv = float(cfg["pv_kwp"]) / kwp_ref if kwp_ref else 1.0
+    produccion = [v * factor_pv for v in produccion_base]
+
+    if cfg["bateria_kwh"] > 0:
+        compra, vertido, socs, ciclada = battery.despachar(
+            produccion, demanda, capacidad_kwh=float(cfg["bateria_kwh"]))
+    else:
+        compra = [max(0.0, demanda[i] - produccion[i]) for i in range(params.HORAS_ANO)]
+        vertido = [max(0.0, produccion[i] - demanda[i]) for i in range(params.HORAS_ANO)]
+        socs = [0.0] * params.HORAS_ANO
+        ciclada = 0.0
+
+    consumo_kwh = sum(demanda) / 1000.0
+    produccion_kwh = sum(produccion) / 1000.0
+    compra_kwh = sum(compra) / 1000.0
+    vertido_kwh = sum(vertido) / 1000.0
+    autoconsumo_kwh = consumo_kwh - compra_kwh
+
+    tarifa = tarifa_pvpc() if cfg["tarifa"] == "pvpc" else cfg["tarifa"]
+    if cfg["tarifa"] == "pvpc" and tarifa is None:
+        tarifa = "naturgy"
+    factura = tariffs.factura_anual(
+        compra, vertido, tarifa,
+        termino_potencia_eur_mes=cfg["termino_potencia_eur_mes"])
+
+    return {
+        "config": cfg,
+        "consumo_kwh": round(consumo_kwh, 1),
+        "produccion_kwh": round(produccion_kwh, 1),
+        "autoconsumo_kwh": round(autoconsumo_kwh, 1),
+        "vertido_kwh": round(vertido_kwh, 1),
+        "compra_kwh": round(compra_kwh, 1),
+        "cobertura_pct": round(100.0 * autoconsumo_kwh / consumo_kwh, 1) if consumo_kwh else 0.0,
+        "autoconsumo_pct": round(100.0 * autoconsumo_kwh / produccion_kwh, 1) if produccion_kwh else 0.0,
+        "pico_kw": round(max(demanda) / 1000.0, 2),
+        "bateria_ciclos": battery.ciclos_equivalentes(ciclada, float(cfg["bateria_kwh"])),
+        "bateria_ciclada_kwh": round(ciclada, 1),
+        "factura": factura,
+        "coste_total_eur": factura["total_eur"],
     }
 
 
@@ -180,6 +297,16 @@ def palancas():
         "nota": "Un ahorro negativo es un sobrecoste: la calefacción cae en punta.",
     })
 
+    if tarifa_pvpc() is not None:
+        pvpc = simular(tarifa="pvpc")
+        resultados.append({
+            "palanca": "Pasarse al PVPC (precio real hora a hora de 2026)",
+            "ahorro_eur": round(base["coste_total_eur"] - pvpc["coste_total_eur"], 2),
+            "inversion_eur": 0.0,
+            "payback_anios": 0.0,
+            "nota": "El PVPC paga el excedente a precio de mercado, no a 0,06 fijos.",
+        })
+
     menos = simular(escala_consumo=0.9)
     resultados.append({
         "palanca": "Gastar un 10 % menos (hábitos y aislamiento)",
@@ -247,10 +374,10 @@ def datos_demo():
         "consumo_w": [int(round(v)) for v in demanda],
         "consumo_flex_w": [int(round(v)) for v in demanda_flex],
         "pv_w_por_kwp": [round(v / kwp_ref, 1) for v in prod],
-        "tarifas": {
-            "naturgy": params.TARIFA_NATURGY,
-            "tou": params.TARIFA_TOU,
-        },
+        "tarifas": dict(
+            {"naturgy": params.TARIFA_NATURGY, "tou": params.TARIFA_TOU},
+            **({"pvpc": tarifa_pvpc()} if tarifa_pvpc() else {})
+        ),
         "validacion": validacion(),
         "palancas": palancas(),
         "kpis_base": {
