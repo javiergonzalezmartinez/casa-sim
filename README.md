@@ -59,7 +59,8 @@ La web no necesita servidor: abre `docs/index.html` en el navegador y funciona.
 
 **Real y medido:**
 
-- Consumo y producción **diarios**, medidos por el contador y el inversor de SolarEdge (sitio 1778147, 10,62 kWp, 2 inversores, 26 optimizadores). 340 de los 365 días de 2026 tienen dato completo.
+- Consumo y producción **diarios**, medidos por el contador y el inversor de SolarEdge (sitio 1778147, 10,62 kWp, 2 inversores, 26 optimizadores). 341 de los 365 días de 2026 tienen dato completo; los que no lo tienen se marcan en la web.
+- **Curva horaria del contador**: el CSV de i-DE (distribuidora), 4.848 horas del 11 de junio al 29 de diciembre de 2026, sin CUPS ni dirección. Donde hay contador, manda el contador para lo que se compra y lo que se vierte.
 - Tarifa Naturgy "Por Uso": 0,138153 €/kWh plano, excedente a 0,06 €/kWh con batería virtual.
 - 10 kW de potencia contratada, ~54 €/mes de término de potencia.
 - PVPC de 2026 hora a hora, de Red Eléctrica.
@@ -67,7 +68,9 @@ La web no necesita servidor: abre `docs/index.html` en el navegador y funciona.
 **Modelado (y así se dice en la web):**
 
 - El **reparto dentro del día**: los totales diarios son medidos, la forma horaria sale de un modelo físico (grados-día, COP de la aerotermia, posición del sol en Talavera en hora de reloj). Es la siguiente cosa que se afina, con datos horarios de SolarEdge.
-- Los días sin dato (25 de 365) llevan la media de los días medidos más cercanos.
+- Los días sin dato llevan la media de los días medidos más cercanos, y la web avisa de que ese día es estimación.
+- **Qué fuente manda en cada cosa**: el contador de i-DE en lo que se compra y se vierte; el inversor de SolarEdge en lo que se gasta y en lo que producen las placas. i-DE publica con un día de retraso, así que el día de hoy va estimado.
+- El contador de i-DE trae días sueltos con el vertido a cero aunque las placas dieran de sobra, y un día con más vertido que producción. El lector los detecta y los trata como hueco: esas horas se estiman en vez de darlas por buenas.
 - Lo que paga el PVPC por el excedente: el precio real del mercado diario de Red Eléctrica, hora a hora (serie 600).
 - Precio de la batería y de ampliar placas, y lo que gasta el coche (18 kWh cada 100 km).
 
