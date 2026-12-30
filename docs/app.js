@@ -84,7 +84,7 @@
     var frase = v.pv < 0.05 ? 'Sin sol, la casa gasta ' + kw(gasto) : 'Las placas dan ' + kw(v.pv) + ' y la casa gasta ' + kw(gasto);
     var resto = v.bat > 0.05 ? ' La batería guarda ' + kw(v.bat) + '.' : v.bat < -0.05 ? ' La batería pone ' + kw(-v.bat) + '.' : '';
     resto += v.compra > 0.05 ? ' Compráis ' + kw(v.compra) + '.' : v.vertido > 0.05 ? ' Sobran ' + kw(v.vertido) + ', que van a la red.' : '';
-    id('lectura').innerHTML = '<strong>A las ' + h + ' h.</strong> ' + frase + '.' + resto + (D.medidos && !D.medidos[dia] ? ' <em class="estimado">Este día no tiene medida: es una estimación.</em>' : '');
+    id('lectura').innerHTML = '<strong>A las ' + h + ' h.</strong> ' + frase + '.' + resto + (dia >= HOY_DIA ? ' <em class="estimado">Día en curso: aún no ha cerrado.</em>' : D.medidos && !D.medidos[dia] ? ' <em class="estimado">Este día no tiene medida: es una estimación.</em>' : '');
 
     var pv = serieDia('pv'), casa = serieDia('casa'), coche = serieDia('coche'), compra = serieDia('compra');
     function miles(x) { return x / 1000; }
@@ -98,7 +98,7 @@
     dia = (d + 365) % 365;
     if (h !== undefined) hora = h;
     mesElegido = diaYMes(dia).mes;
-    pintarDia(); marcarAzulejo(); pintarMeses();
+    pintarDia(); marcarAzulejo(); pintarMeses(); pintarResumen();
   }
 
   [['Verano', 195], ['Invierno', 14], ['Día nublado', (function () {
@@ -353,6 +353,8 @@
     return t;
   }
 
+  var HOY_DIA = (D.hoy !== undefined && D.hoy !== null) ? D.hoy : 365;
+
   function pintarResumen() {
     var desde, hasta, etiqueta;
     if (modoResumen === 'dia') { desde = dia; hasta = dia; etiqueta = 'El ' + nombreDia(dia); }
@@ -362,6 +364,15 @@
     } else {
       desde = 0; for (var m = 0; m < mesElegido; m++) desde += M.DIAS[m];
       hasta = desde + M.DIAS[mesElegido] - 1; etiqueta = mayuscula(MESES[mesElegido]);
+    }
+    // El día en curso no ha cerrado: no entra en las cuentas.
+    var cierra = hasta >= HOY_DIA;
+    hasta = Math.min(hasta, HOY_DIA - 1);
+    if (hasta < desde) {
+      id('tabla-resumen').innerHTML = '';
+      id('lectura-resumen').innerHTML = '<strong>' + etiqueta + '.</strong> Es el día en curso: todavía no ha cerrado, así que no hay nada que sumar.';
+      id('nota-resumen').textContent = 'Los días cerrados llegan hasta el ' + nombreDia(HOY_DIA - 1) + '.';
+      return;
     }
     var suma = { consumo: 0, placas: 0, compra: 0, vertido: 0, coste: 0, cobrado: 0, autoconsumo: 0 }, n = 0;
     for (var d = desde; d <= hasta; d++) { var t = totalesDia(d); n++; Object.keys(suma).forEach(function (k) { suma[k] += t[k]; }); }
@@ -386,7 +397,8 @@
       : 'La columna "al día" es el total entre ' + n + ' días. Sin impuestos ni término de potencia: eso va en la cifra grande de arriba.')
       + (estimados === 0 ? ' Todos los días del periodo tienen medida del contador o del inversor.'
         : estimados === n ? ' Ningún día del periodo tiene medida: son estimaciones del modelo.'
-        : ' ' + estimados + ' de los ' + n + ' días no tienen medida y van estimados.');
+        : ' ' + estimados + ' de los ' + n + ' días no tienen medida y van estimados.')
+      + (cierra ? ' El día de hoy no está: aún no ha cerrado.' : '');
   }
 
   // --- Ideas ---------------------------------------------------------------------------------------
