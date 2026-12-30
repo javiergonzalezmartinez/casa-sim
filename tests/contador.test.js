@@ -52,9 +52,12 @@ let lectura = leer(csv((i) => base.serie.compra[i], (i) => base.serie.vertido[i]
 assert.strictEqual(lectura.horas, 8760);
 assert.ok(Math.abs(M.simular(aplicar(D, lectura), HOY).total - base.total) < 0.5);
 
-lectura = leer(csv((i) => (i % 24 < 8 ? 500 : 0), (i) => (i % 24 === 13 ? 4000 : 0)));
+// Un vertido de 1 kWh al día es plausible en cualquier mes; con 4 kWh, los días
+// de diciembre vertirían más de lo que producen las placas y el lector los toma
+// por un hueco del contador (ver diasSinVertido en contador.js).
+lectura = leer(csv((i) => (i % 24 < 8 ? 500 : 0), (i) => (i % 24 === 13 ? 1000 : 0)));
 const otra = M.simular(aplicar(D, lectura), HOY);
 assert.ok(Math.abs(otra.compraKwh - 365 * 4) < 1, otra.compraKwh);
-assert.ok(Math.abs(otra.vertidoKwh - 365 * 4) < 1, otra.vertidoKwh);
+assert.ok(Math.abs(otra.vertidoKwh - 365 * 1) < 1, otra.vertidoKwh);
 
 console.log('contador OK');
