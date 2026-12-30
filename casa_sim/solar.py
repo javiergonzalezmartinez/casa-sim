@@ -7,6 +7,7 @@ escala cada mes para que el total coincida con el rendimiento calibrado en
 estacional son físicos, y el nivel lo fija lo que se ve en el portal.
 """
 
+import datetime as _dt
 import math
 import random
 
@@ -28,6 +29,36 @@ def _dia_del_ano(hora_del_ano):
 def _declinacion(dia_ano):
     """Declinación solar en grados (Cooper)."""
     return 23.45 * math.sin(math.radians(360.0 * (284 + dia_ano) / 365.0))
+
+
+def _ecuacion_del_tiempo_min(dia_ano):
+    """Minutos que el sol va adelantado o atrasado respecto al reloj medio."""
+    b = 2.0 * math.pi * (dia_ano - 81) / 364.0
+    return 9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b)
+
+
+def _ultimo_domingo(anio, mes):
+    dia = _dt.date(anio, mes, 31)
+    return dia - _dt.timedelta(days=(dia.weekday() + 1) % 7)
+
+
+def es_horario_de_verano(dia_ano, anio=None):
+    """True entre el último domingo de marzo y el último de octubre."""
+    anio = params.ANIO_BASE if anio is None else anio
+    fecha = _dt.date(anio, 1, 1) + _dt.timedelta(days=dia_ano - 1)
+    return _ultimo_domingo(anio, 3) <= fecha < _ultimo_domingo(anio, 10)
+
+
+def hora_solar(dia_ano, hora_reloj):
+    """Pasa de la hora del reloj de casa a la hora solar.
+
+    España va con la hora de Berlín y Talavera está 4,83° al oeste de
+    Greenwich: el sol pasa por lo más alto hacia las 13:20 en invierno y las
+    14:20 en verano, no a las 12:00. El consumo va en hora de reloj, así que
+    la producción tiene que ir en la misma.
+    """
+    utc = hora_reloj - (2.0 if es_horario_de_verano(dia_ano) else 1.0)
+    return utc + params.LONGITUD / 15.0 + _ecuacion_del_tiempo_min(dia_ano) / 60.0
 
 
 def _excentricidad(dia_ano):
@@ -60,7 +91,9 @@ def irradiancia_poa(declinacion, hora_solar, inclinacion, azimut):
     sin_acimut = math.cos(dec) * math.sin(omega) / cos_altura
     sin_acimut = max(-1.0, min(1.0, sin_acimut))
     acimut_sol = math.asin(sin_acimut)
-    if math.cos(omega) < 0:  # por la tarde el acimut pasa al oeste
+    # En verano el sol sale y se pone al norte de la línea este-oeste: ahí el
+    # arcoseno da el ángulo reflejado y hay que devolverlo a su cuadrante.
+    if math.sin(altura) * math.sin(lat) < math.sin(dec):
         acimut_sol = math.pi - acimut_sol
 
     # Irradiancia global horizontal de cielo claro.
@@ -125,7 +158,9 @@ def produccion_horaria_w(kwp=None, inclinacion=None, azimut=None):
         mes, dia, hora = _dia_del_ano(h)
         dia_ano = sum(params.DIAS_MES[:mes]) + dia
         dec = _declinacion(dia_ano)
-        p, _ = irradiancia_poa(dec, hora + 0.5, inclinacion, azimut)
+        # Cuatro puntos por hora para que el orto y el ocaso no den saltos.
+        p = sum(irradiancia_poa(dec, hora_solar(dia_ano, hora + q), inclinacion, azimut)[0]
+                for q in (0.125, 0.375, 0.625, 0.875)) / 4.0
         poa.append(p * nubes[sum(params.DIAS_MES[:mes]) + dia - 1])
 
     # Escalado mensual: kWh/kWp del mes = suma(POA)/1000 * k_mes

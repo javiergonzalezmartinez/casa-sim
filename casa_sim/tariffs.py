@@ -6,9 +6,21 @@ from . import params, profiles
 def _tarifa(tarifa):
     if isinstance(tarifa, dict):
         return tarifa
-    if tarifa == "tou":
-        return params.TARIFA_TOU
-    return params.TARIFA_NATURGY
+    conocidas = {"tou": params.TARIFA_TOU, "naturgy": params.TARIFA_NATURGY}
+    if tarifa not in conocidas:
+        # Antes caía en Naturgy sin avisar y daba una comparación falsa.
+        raise ValueError("tarifa desconocida: %r" % (tarifa,))
+    return conocidas[tarifa]
+
+
+def periodo(hora_del_ano):
+    """Periodo de la 2.0TD de una hora del año: punta, llano o valle."""
+    hora = hora_del_ano % 24
+    if hora < 8 or profiles.es_valle_todo_el_dia(hora_del_ano):
+        return "valle"
+    if 10 <= hora < 14 or 18 <= hora < 22:
+        return "punta"
+    return "llano"
 
 
 def precio_hora_eur_kwh(tarifa, hora_del_ano):
@@ -17,77 +29,73 @@ def precio_hora_eur_kwh(tarifa, hora_del_ano):
     serie = tarifa.get("precios_serie")
     if serie:
         valor = serie[hora_del_ano % len(serie)]
-        return valor if valor else tarifa.get("precio_medio", 0.15)
+        return tarifa["precio_medio"] if valor is None else valor
     if tarifa.get("precios_horarios") is None:
         return tarifa["precio_kwh"]
-    precios = tarifa["precios_horarios"]
-    hora = hora_del_ano % 24
-    finde = profiles.dia_de_la_semana(hora_del_ano) >= 5
-    if finde or hora < 8:
-        return precios["valle"]
-    if 10 <= hora < 14 or 18 <= hora < 22:
-        return precios["punta"]
-    return precios["llano"]
+    return tarifa["precios_horarios"][periodo(hora_del_ano)]
+
+
+def valor_excedente_eur_kwh(tarifa, hora_del_ano):
+    """Lo que pagan por un kWh vertido en una hora concreta."""
+    tarifa = _tarifa(tarifa)
+    serie = tarifa.get("excedente_serie")
+    if not serie:
+        return tarifa["excedente_eur_kwh"]
+    valor = serie[hora_del_ano % len(serie)]
+    return tarifa["excedente_eur_kwh"] if valor is None else valor
 
 
 def factura_anual(compra_w, vertido_w, tarifa, termino_potencia_eur_mes=None):
-    """Factura de energía del año, mes a mes.
+    """Factura del año, mes a mes.
 
-    Con batería virtual, el excedente que no se puede descontar ese mes queda
-    como saldo para los siguientes. Sin ella, lo que sobra se pierde.
+    Cada mes el excedente descuenta como mucho lo que se ha comprado: es el
+    tope legal de la compensación simplificada. Lo que pasa de ahí se pierde,
+    salvo con batería virtual, donde queda como saldo en euros. El saldo de los
+    meses anteriores se descuenta de toda la factura, término de potencia
+    incluido, hasta dejarla a cero (condiciones de la Batería Virtual de
+    Naturgy; caduca a los cinco años).
     """
     tarifa = _tarifa(tarifa)
     termino = (params.TERMINO_POTENCIA_EUR_MES
                if termino_potencia_eur_mes is None else termino_potencia_eur_mes)
-    precio_exc = tarifa["excedente_eur_kwh"]
 
     por_mes = []
     indice = 0
     saldo = 0.0
     for mes, dias in enumerate(params.DIAS_MES):
-        horas = dias * 24
-        compra_kwh = sum(compra_w[indice:indice + horas]) / 1000.0
-        vertido_kwh = sum(vertido_w[indice:indice + horas]) / 1000.0
-        coste = 0.0
-        for h in range(indice, indice + horas):
-            coste += compra_w[h] / 1000.0 * precio_hora_eur_kwh(tarifa, h)
-        if tarifa.get("excedente_horario"):
-            valor_exc = 0.0
-            for h in range(indice, indice + horas):
-                valor_exc += vertido_w[h] / 1000.0 * precio_hora_eur_kwh(tarifa, h)
-        else:
-            valor_exc = vertido_kwh * precio_exc
-        neto_mes = coste - valor_exc
+        horas = range(indice, indice + dias * 24)
+        coste = sum(compra_w[h] / 1000.0 * precio_hora_eur_kwh(tarifa, h) for h in horas)
+        excedente = sum(vertido_w[h] / 1000.0 * valor_excedente_eur_kwh(tarifa, h) for h in horas)
 
+        compensado = max(0.0, min(coste, excedente))
+        a_pagar = coste - compensado + termino
+        usado = min(saldo, a_pagar)
+        saldo -= usado
         if tarifa["bateria_virtual"]:
-            neto_mes -= saldo
-            if neto_mes < 0:
-                saldo = -neto_mes
-                pagado = 0.0
-            else:
-                pagado = neto_mes
-                saldo = 0.0
-        else:
-            pagado = max(0.0, neto_mes)
-            saldo = 0.0
+            saldo += excedente - compensado
 
         por_mes.append({
             "mes": params.MESES[mes],
-            "compra_kwh": round(compra_kwh, 1),
-            "vertido_kwh": round(vertido_kwh, 1),
+            "compra_kwh": round(sum(compra_w[h] for h in horas) / 1000.0, 1),
+            "vertido_kwh": round(sum(vertido_w[h] for h in horas) / 1000.0, 1),
             "coste_eur": round(coste, 2),
-            "excedente_eur": round(valor_exc, 2),
-            "pagado_eur": round(pagado, 2),
+            "excedente_eur": round(excedente, 2),
+            "descuento_eur": round(compensado + usado, 2),
+            "pagado_eur": round(a_pagar - usado, 2),
             "saldo_final_eur": round(saldo, 2),
         })
-        indice += horas
+        indice += dias * 24
 
-    energia_eur = sum(m["pagado_eur"] for m in por_mes)
+    compra_eur = sum(m["coste_eur"] for m in por_mes)
+    descuento_eur = sum(m["descuento_eur"] for m in por_mes)
+    potencia_eur = termino * 12
     return {
         "tarifa": tarifa["nombre"],
-        "energia_eur": round(energia_eur, 2),
-        "termino_potencia_eur": round(termino * 12, 2),
-        "total_eur": round(energia_eur + termino * 12, 2),
+        "compra_eur": round(compra_eur, 2),
+        "descuento_eur": round(descuento_eur, 2),
+        "energia_eur": round(compra_eur - descuento_eur, 2),
+        "termino_potencia_eur": round(potencia_eur, 2),
+        "total_eur": round(compra_eur - descuento_eur + potencia_eur, 2),
         "saldo_final_eur": round(saldo, 2),
         "por_mes": por_mes,
     }

@@ -6,10 +6,15 @@ clave ni registro**:
     GET https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real
         ?time_trunc=hour&geo_ids=8741&start_date=...&end_date=...
 
-El valor viene en EUR/MWh y ya incluye energía, peajes y cargos (sin
-impuestos). Territorio: península = 8741.
+La respuesta trae dos series, en EUR/MWh y sin impuestos (península = 8741):
 
-Se guarda en `datos/pvpc_<anio>.json` para no pedirlo cada vez.
+- ``1001``, el PVPC: lo que se paga por comprar. Incluye peajes y cargos.
+- ``600``, el mercado diario: lo que vale la energía a secas. Es lo que se usa
+  aquí como precio del excedente. El excedente **no** se paga a precio PVPC:
+  a mediodía el mercado vale una fracción, porque sobra sol en todas partes.
+
+Se guardan en `datos/pvpc_<anio>.json` y `datos/mercado_<anio>.json` para no
+pedirlas cada vez. Si falta la segunda, el precio del excedente se estima.
 """
 
 import datetime as dt
@@ -20,7 +25,13 @@ import urllib.request
 
 BASE = "https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real"
 GEO_PENINSULA = "8741"
-CABECERA = {"Accept": "application/json", "User-Agent": "casa-sim/0.2"}
+CABECERA = {"Accept": "application/json", "User-Agent": "casa-sim/0.3"}
+SERIES = {"1001": "pvpc", "600": "mercado"}
+CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "datos")
+
+
+def _ruta(nombre, anio, carpeta=None):
+    return os.path.join(carpeta or CARPETA, "%s_%d.json" % (nombre, anio))
 
 
 def _peticion(desde, hasta, geo=GEO_PENINSULA):
@@ -35,52 +46,89 @@ def _peticion(desde, hasta, geo=GEO_PENINSULA):
         return json.loads(respuesta.read().decode("utf-8"))
 
 
-def descargar_mes(anio, mes, geo=GEO_PENINSULA):
-    """Devuelve {datetime: EUR/kWh} de un mes."""
-    inicio = dt.date(anio, mes, 1)
-    fin = dt.date(anio + (mes == 12), (mes % 12) + 1, 1) - dt.timedelta(days=1)
-    datos = _peticion("%sT00:00" % inicio.isoformat(), "%sT23:59" % fin.isoformat(), geo)
-    salida = {}
+def interpretar(datos):
+    """De la respuesta de REData a {"pvpc": {hora: EUR/kWh}, "mercado": {...}}.
+
+    El mercado diario va por cuartos de hora desde octubre de 2025: si llegan
+    varios valores de la misma hora se promedian.
+    """
+    salida = {"pvpc": {}, "mercado": {}}
     for bloque in datos.get("included", []):
-        if str(bloque.get("id")) != "1001":
+        nombre = SERIES.get(str(bloque.get("id")))
+        if nombre is None:
             continue
+        por_hora = {}
         for valor in bloque["attributes"]["values"]:
-            marca = valor["datetime"][:19]
-            momento = dt.datetime.strptime(marca, "%Y-%m-%dT%H:%M:%S")
-            salida[momento] = round(float(valor["value"]) / 1000.0, 5)  # EUR/MWh -> EUR/kWh
+            por_hora.setdefault(valor["datetime"][:13] + ":00", []).append(float(valor["value"]))
+        for hora, valores in por_hora.items():
+            salida[nombre][hora] = round(sum(valores) / len(valores) / 1000.0, 5)
     return salida
 
 
-def descargar_anio(anio, ruta=None):
-    """Descarga los doce meses y escribe el JSON. Devuelve la ruta."""
-    ruta = ruta or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "datos", "pvpc_%d.json" % anio)
-    todo = {}
+def descargar_mes(anio, mes, geo=GEO_PENINSULA):
+    """Precios de un mes, con las dos series."""
+    inicio = dt.date(anio, mes, 1)
+    fin = dt.date(anio + (mes == 12), (mes % 12) + 1, 1) - dt.timedelta(days=1)
+    return interpretar(_peticion("%sT00:00" % inicio.isoformat(), "%sT23:59" % fin.isoformat(), geo))
+
+
+def descargar_anio(anio, carpeta=None):
+    """Descarga los doce meses y escribe un JSON por serie. Devuelve las rutas."""
+    todo = {"pvpc": {}, "mercado": {}}
     for mes in range(1, 13):
         try:
             bloque = descargar_mes(anio, mes)
         except Exception as error:  # noqa: BLE001
             print("  mes %02d: %s" % (mes, error))
             continue
-        for momento, precio in bloque.items():
-            todo[momento.strftime("%Y-%m-%dT%H:%M")] = precio
-        print("  mes %02d: %d horas" % (mes, len(bloque)))
-    with open(ruta, "w", encoding="utf-8") as f:
-        json.dump(todo, f, indent=0, sort_keys=True)
-    return ruta
+        for nombre, serie in bloque.items():
+            todo[nombre].update(serie)
+        print("  mes %02d: %d horas" % (mes, len(bloque["pvpc"])))
+    if not todo["pvpc"]:
+        raise RuntimeError("Red Eléctrica no ha devuelto precios; no se escribe nada")
+    rutas = []
+    for nombre, serie in todo.items():
+        if serie:
+            rutas.append(_ruta(nombre, anio, carpeta))
+            with open(rutas[-1], "w", encoding="utf-8") as f:
+                json.dump(serie, f, indent=0, sort_keys=True)
+    return rutas
 
 
-def serie_horaria(anio, ruta=None):
-    """8.760 precios en EUR/kWh, con el mismo índice que el resto del modelo."""
-    ruta = ruta or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "datos", "pvpc_%d.json" % anio)
+def _serie(nombre, anio, carpeta):
+    ruta = _ruta(nombre, anio, carpeta)
     if not os.path.exists(ruta):
         return None
     with open(ruta, encoding="utf-8") as f:
         datos = json.load(f)
-    serie = []
     inicio = dt.datetime(anio, 1, 1)
-    for hora in range(8760):
-        clave = (inicio + dt.timedelta(hours=hora)).strftime("%Y-%m-%dT%H:%M")
-        serie.append(datos.get(clave))
-    return serie
+    return [datos.get((inicio + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")) for h in range(8760)]
+
+
+def serie_horaria(anio, carpeta=None):
+    """8.760 precios del PVPC en EUR/kWh, o None si no están descargados.
+
+    Las horas sin precio van a None, como la que se salta en marzo.
+    """
+    return _serie("pvpc", anio, carpeta)
+
+
+def serie_mercado(anio, carpeta=None):
+    """8.760 precios del mercado diario en EUR/kWh, o None si no están."""
+    return _serie("mercado", anio, carpeta)
+
+
+def estimar_mercado(pvpc, periodos):
+    """Aproxima el precio de mercado quitando al PVPC la parte fija del periodo.
+
+    El PVPC es el mercado más unos peajes y cargos que dependen del periodo.
+    Con sol de sobra el mercado se va a cero y el PVPC se queda en esa parte
+    fija: se toma el percentil 1 de cada periodo, que en 2026 da 0,093 en
+    punta, 0,026 en llano y 0 en valle. Se queda algo alto, a favor del PVPC,
+    porque deja dentro otros costes pequeños.
+    """
+    fijo = {}
+    for nombre in set(periodos):
+        valores = sorted(v for v, p in zip(pvpc, periodos) if p == nombre and v is not None)
+        fijo[nombre] = valores[len(valores) // 100]
+    return [None if v is None else round(max(0.0, v - fijo[p]), 5) for v, p in zip(pvpc, periodos)]
