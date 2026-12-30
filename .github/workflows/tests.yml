@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Pruebas
+        run: python -m unittest discover -s tests -v
+      - name: La demo se genera
+        run: python -m casa_sim demo --docs /tmp/docs && test -s /tmp/docs/datos.js
+      - name: El motor del navegador da lo mismo que Python
+        run: python -m casa_sim demo && node tests/motor.test.js
