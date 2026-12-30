@@ -18,10 +18,14 @@ DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 HORAS_ANO = 8760
 ANIO_BASE = 2026  # 1 de enero = jueves; no bisiesto
 
+# La familia se mudó el 1 de julio de 2026: de ahí en adelante el consumo es
+# suyo; antes, el histórico es del dueño anterior y sólo sirve de referencia.
+FECHA_MUDANZA = "2026-07-01"
+
 # --- Instalación solar -------------------------------------------------------
 # 10 kW de placas (confirmado por Javi). Orientación e inclinación no están
 # verificadas: se supone sur y 30 grados, lo habitual en vivienda.
-POTENCIA_PICO_KWP = 10.0
+POTENCIA_PICO_KWP = 10.62  # dato real de SolarEdge (10,62 kWp)
 INCLINACION_GRADOS = 30.0
 AZIMUT_GRADOS = 0.0  # 0 = sur
 ALBEDO = 0.20
@@ -120,8 +124,10 @@ FUENTES = [
     ("Término de potencia", "~54 EUR/mes", "factura", "Análisis del 11/09/2026"),
     ("Precio de la energía", "0,138153 EUR/kWh plano", "factura", 'Tarifa "Por Uso"'),
     ("Excedentes", "0,06 EUR/kWh + batería virtual", "factura", "Tarifa Por Uso"),
-    ("Placas", "10 kWp", "medido", "Confirmado por Javi"),
+    ("Placas", "10,62 kWp", "medido", "SolarEdge, sitio 1778147"),
     ("Vertido en verano", "~1.000 kWh/mes", "medido", "Portal de SolarEdge"),
+    ("Contador de consumo", "medido por SolarEdge", "medido", "Sitio 1778147, desde 2020"),
+    ("Mudanza", "1 de julio de 2026", "medido", "Javi, 30/12/2026"),
     ("Demanda máxima en verano", "~5,4 kW a mediodía", "medido", "Captura del inversor, 12/09/2026"),
     ("Aerotermia", "calefacción + ACS", "medido", "Confirmado por Javi"),
     ("Orientación e inclinación", "sur, 30 grados", "supuesto", "Sin verificar"),

@@ -2,10 +2,11 @@
 
 from functools import lru_cache
 
-from . import battery, params, profiles, solar, tariffs
+from . import battery, params, profiles, reales, solar, tariffs
 
 CONFIG_POR_DEFECTO = {
     "pv_kwp": params.POTENCIA_PICO_KWP,
+    "usar_reales": True,
     "bateria_kwh": 0.0,
     "tarifa": "naturgy",
     "carga_flexible": False,
@@ -15,13 +16,33 @@ CONFIG_POR_DEFECTO = {
 
 
 @lru_cache(maxsize=32)
-def _demanda(flexible, escala):
+def _demanda_sintetica(flexible, escala):
     return tuple(profiles.demanda_horaria_w(flexible=flexible, escala=escala)["total"])
 
 
 @lru_cache(maxsize=16)
-def _produccion(kwp):
+def _produccion_sintetica(kwp):
     return tuple(solar.produccion_horaria_w(kwp=kwp))
+
+
+@lru_cache(maxsize=2)
+def _reales():
+    return reales.cargar()
+
+
+def _series(cfg):
+    """Series horarias de partida: las medidas si existen, si no las sintéticas.
+
+    Devuelve (consumo, producción, kWp de referencia de esas series).
+    """
+    datos = _reales() if cfg.get("usar_reales", True) else None
+    if datos:
+        consumo = tuple(datos["consumo_w"])
+        if cfg.get("carga_flexible"):
+            consumo = tuple(reales.flexibilizar(list(consumo)))
+        return consumo, tuple(datos["pv_w"]), float(datos["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
+    return (_demanda_sintetica(bool(cfg.get("carga_flexible")), 1.0),
+            _produccion_sintetica(float(cfg["pv_kwp"])), params.POTENCIA_PICO_KWP)
 
 
 def _config(**cambios):
@@ -33,8 +54,11 @@ def _config(**cambios):
 def simular(**cambios):
     """Simula un año completo y devuelve los indicadores y la factura."""
     cfg = _config(**cambios)
-    demanda = _demanda(bool(cfg["carga_flexible"]), float(cfg["escala_consumo"]))
-    produccion = _produccion(float(cfg["pv_kwp"]))
+    consumo_base, produccion_base, kwp_ref = _series(cfg)
+    escala = float(cfg["escala_consumo"])
+    demanda = [v * escala for v in consumo_base]
+    factor_pv = float(cfg["pv_kwp"]) / kwp_ref if kwp_ref else 1.0
+    produccion = [v * factor_pv for v in produccion_base]
 
     if cfg["bateria_kwh"] > 0:
         compra, vertido, socs, ciclada = battery.despachar(
@@ -73,8 +97,36 @@ def simular(**cambios):
 
 
 def validacion():
-    """Compara el modelo con los cuatro datos reales que tenemos de la casa."""
-    base = simular()
+    """El modelo sintético contra lo que mide el contador y el inversor."""
+    datos = _reales()
+    if datos:
+        sintetico = simular(usar_reales=False)
+        sintetico_mes = profiles.consumo_mensual_kwh(list(_demanda_sintetica(False, 1.0)))
+        meses = {m["mes"]: m for m in reales.mensual(datos)}
+        filas = []
+        for indice, clave, etiqueta in ((0, "2026-01", "Consumo en enero"),
+                                        (6, "2026-07", "Consumo en julio"),
+                                        (11, "2026-12", "Consumo en diciembre")):
+            medido = meses.get(clave)
+            if not medido:
+                continue
+            filas.append({"dato": etiqueta, "modelo": round(sintetico_mes[indice], 0),
+                          "real": round(medido["consumo"], 0), "unidad": "kWh",
+                          "fuente": "Contador SolarEdge, %s" % clave,
+                          "error_pct": None})
+        medido_anual = sum(m["consumo"] for m in meses.values())
+        filas.append({"dato": "Consumo del año", "modelo": sintetico["consumo_kwh"],
+                      "real": round(medido_anual, 0), "unidad": "kWh",
+                      "fuente": "Contador SolarEdge", "error_pct": None})
+        medido_pv = sum(m["produccion"] for m in meses.values())
+        filas.append({"dato": "Producción del año", "modelo": sintetico["produccion_kwh"],
+                      "real": round(medido_pv, 0), "unidad": "kWh",
+                      "fuente": "Inversor SolarEdge", "error_pct": None})
+        for fila in filas:
+            if fila["real"]:
+                fila["error_pct"] = round(100.0 * (fila["modelo"] - fila["real"]) / fila["real"], 1)
+        return filas
+    base = simular(usar_reales=False)
     mensual = profiles.consumo_mensual_kwh(list(_demanda(False, 1.0)))
     produccion = solar.produccion_mensual_kwh(list(_produccion(params.POTENCIA_PICO_KWP)))
     # Vertido de julio sin batería.
@@ -167,19 +219,34 @@ def palancas():
 def datos_demo():
     """Todo lo que necesita la web: series horarias, tarifas y resultados."""
     base = simular()
-    demanda = list(_demanda(False, 1.0))
-    demanda_flex = list(_demanda(True, 1.0))
-    prod = list(_produccion(params.POTENCIA_PICO_KWP))
+    datos_reales = _reales()
+    if datos_reales:
+        demanda = list(datos_reales["consumo_w"])
+        demanda_flex = reales.flexibilizar(list(demanda))
+        prod = list(datos_reales["pv_w"])
+        kwp_ref = float(datos_reales["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
+        fuente = "real"
+    else:
+        demanda = list(_demanda_sintetica(False, 1.0))
+        demanda_flex = list(_demanda_sintetica(True, 1.0))
+        prod = list(_produccion_sintetica(params.POTENCIA_PICO_KWP))
+        kwp_ref = params.POTENCIA_PICO_KWP
+        fuente = "sintetico"
     return {
         "meta": {
             "lugar": params.LUGAR,
             "anio": params.ANIO_BASE,
             "generado": "modelo Python, sin dependencias",
-            "potencia_pico_kwp": params.POTENCIA_PICO_KWP,
+            "potencia_pico_kwp": kwp_ref,
+            "fuente": fuente,
+            "dias_reales": reales.dias_reales(datos_reales),
+            "mudanza": params.FECHA_MUDANZA,
         },
+        "periodos": reales.resumen_periodos(datos_reales),
+        "mensual_real": reales.mensual(datos_reales),
         "consumo_w": [int(round(v)) for v in demanda],
         "consumo_flex_w": [int(round(v)) for v in demanda_flex],
-        "pv_w_por_kwp": [round(v / params.POTENCIA_PICO_KWP, 1) for v in prod],
+        "pv_w_por_kwp": [round(v / kwp_ref, 1) for v in prod],
         "tarifas": {
             "naturgy": params.TARIFA_NATURGY,
             "tou": params.TARIFA_TOU,
