@@ -472,6 +472,18 @@
   if (lecturaGuardada && lecturaGuardada.compra && lecturaGuardada.compra.length === 8760) usarLectura(lecturaGuardada, false);
   pintar();
 
+  // Los datos del contador que vienen con la página. Si el visitante ha subido
+  // el suyo, ese manda; si no, se usan estos en cuanto llegan.
+  fetch('datos/contador_horario_2026.csv').then(function (res) {
+    if (!res.ok) throw new Error('sin archivo');
+    return res.text();
+  }).then(function (texto) {
+    if (leer(CLAVE_CSV)) return;
+    usarLectura(window.ContadorCasa.leer(texto), false);
+    id('estado-csv').textContent = 'Cargados los datos reales de vuestro contador. ' + id('estado-csv').textContent;
+    cambiar();
+  }).catch(function () { /* sin archivo: se queda la estimación del modelo */ });
+
   // En el móvil los mandos quedan lejos de la cifra: va siempre abajo.
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (e) { id('fija').classList.toggle('visible', !e[0].isIntersecting); }).observe(id('total'));
