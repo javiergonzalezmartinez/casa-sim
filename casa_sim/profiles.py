@@ -13,6 +13,10 @@ import math
 
 from . import params
 
+# Días del año (0-364) que son festivo nacional.
+_DIAS_FESTIVOS = frozenset(sum(params.DIAS_MES[:mes - 1]) + dia - 1
+                           for mes, dia in params.FESTIVOS_VALLE)
+
 # Horario de la calefacción: arranque de mañana, tarde-noche fuerte, noche baja.
 PESOS_CALEFACCION = [0.45, 0.45, 0.45, 0.45, 0.45, 0.55,
                      0.85, 1.00, 0.95, 0.75, 0.60, 0.55,
@@ -24,6 +28,11 @@ def dia_de_la_semana(hora_del_ano):
     """0 = lunes ... 6 = domingo. El 1 de enero de 2026 fue jueves."""
     dia = hora_del_ano // 24
     return (3 + dia) % 7
+
+
+def es_valle_todo_el_dia(hora_del_ano):
+    """Fines de semana y festivos nacionales de fecha fija."""
+    return dia_de_la_semana(hora_del_ano) >= 5 or hora_del_ano // 24 in _DIAS_FESTIVOS
 
 
 def _mes_del_dia(dia):
@@ -93,8 +102,7 @@ def demanda_horaria_w(flexible=False, escala=1.0):
             # Agua caliente: más fría el agua en invierno, más consumo.
             acs_dia = params.ACS_KWH_DIA * (1.0 + 0.16 * max(0.0, (18.0 - temp_media) / 10.0))
             if flexible:
-                # A las 11-16 h, cuando hay sol.
-                pesos_acs = [0.0] * 11 + [0.20, 0.24, 0.24, 0.20, 0.12] + [0.0] * 8
+                pesos_acs = params.PERFIL_ACS_SOL
             else:
                 pesos_acs = params.PERFIL_ACS
             total_pesos = sum(pesos_acs)
@@ -113,7 +121,7 @@ def demanda_horaria_w(flexible=False, escala=1.0):
 
             # Depuradora: sólo en temporada, a mediodía.
             if (mes + 1) in params.DEPURADORA_MESES:
-                inicio = 10 if flexible else 11
+                inicio = 12 if flexible else 11
                 for h in range(inicio, inicio + params.DEPURADORA_HORAS_DIA):
                     if h < 24:
                         piscina_w[indice + h] = params.DEPURADORA_KW * 1000.0

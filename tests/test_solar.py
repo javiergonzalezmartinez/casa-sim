@@ -18,6 +18,21 @@ class TestSolar(unittest.TestCase):
         for dia in range(365):
             self.assertEqual(self.perfil[dia * 24 + 3], 0.0)
 
+    def _centro(self, dia_ano):
+        dia = self.perfil[(dia_ano - 1) * 24:dia_ano * 24]
+        return sum((h + 0.5) * v for h, v in enumerate(dia)) / sum(dia)
+
+    def test_el_mediodia_solar_no_es_a_las_12(self):
+        # En Talavera el sol culmina hacia las 13:30 en enero y 14:25 en julio.
+        self.assertAlmostEqual(self._centro(15), 13.5, delta=0.2)
+        self.assertAlmostEqual(self._centro(196), 14.4, delta=0.2)
+
+    def test_cambio_de_hora_de_2026(self):
+        self.assertFalse(solar.es_horario_de_verano(87))   # 28 de marzo
+        self.assertTrue(solar.es_horario_de_verano(88))    # 29 de marzo
+        self.assertTrue(solar.es_horario_de_verano(297))   # 24 de octubre
+        self.assertFalse(solar.es_horario_de_verano(298))  # 25 de octubre
+
     def test_mensual_cuadra_con_el_objetivo(self):
         mensual = solar.produccion_mensual_kwh(self.perfil)
         for mes, objetivo in enumerate(params.RENDIMIENTO_MENSUAL_KWH_KWP):

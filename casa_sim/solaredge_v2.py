@@ -41,10 +41,13 @@ class Credenciales:
             return json.load(f)
 
     def _guardar_tokens(self, datos):
-        # El refresh token rota: se guarda siempre el último.
-        with open(self.ruta_tokens, "w", encoding="utf-8") as f:
+        # El refresh token rota: si se pierde el último, hay que volver a
+        # autorizar. Se escribe aparte y se cambia de golpe, ya con 0600.
+        temporal = self.ruta_tokens + ".tmp"
+        with open(os.open(temporal, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w",
+                  encoding="utf-8") as f:
             json.dump(datos, f, indent=2)
-        os.chmod(self.ruta_tokens, 0o600)
+        os.replace(temporal, self.ruta_tokens)
 
     def renovar(self):
         tokens = self._tokens()

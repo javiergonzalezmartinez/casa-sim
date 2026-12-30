@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from casa_sim import model
 
@@ -58,6 +59,34 @@ class TestModelo(unittest.TestCase):
     def test_el_sintetico_sigue_disponible(self):
         r = model.simular(usar_reales=False)
         self.assertLess(r["consumo_kwh"], 8000)
+
+    def test_la_bateria_fisica_ahorra_lo_que_le_toca(self):
+        r = model.simular(bateria_kwh=10.0)
+        ahorro = self.base["coste_total_eur"] - r["coste_total_eur"]
+        kwh = self.base["compra_kwh"] - r["compra_kwh"]
+        # Cada kWh vale 0,138 de compra menos 0,06 de vertido con pérdidas.
+        self.assertGreater(kwh, 1500)
+        self.assertAlmostEqual(ahorro / kwh, 0.138153 - 0.06 / 0.9, delta=0.003)
+        self.assertLess(r["bateria_ciclos"], 365)
+
+    def test_bajar_potencia_es_proporcional(self):
+        r = model.simular(potencia_kw=8.0)
+        self.assertAlmostEqual(self.base["coste_total_eur"] - r["coste_total_eur"], 2 * 5.4 * 12, places=1)
+
+    def test_parametro_mal_escrito_falla(self):
+        with self.assertRaises(TypeError):
+            model.simular(bateria=10)
+
+    def test_validacion_sin_datos_reales(self):
+        with mock.patch.object(model, "_reales", return_value=None):
+            filas = model.validacion()
+            self.assertEqual(model.validacion_reparto(), [])
+        self.assertEqual(len(filas), 5)
+
+    def test_pvpc_sin_precios_avisa_en_vez_de_caer_en_naturgy(self):
+        with mock.patch.object(model, "tarifa_pvpc", return_value=None):
+            with self.assertRaises(RuntimeError):
+                model.simular(tarifa="pvpc")
 
     def test_datos_demo_completos(self):
         datos = model.datos_demo()
