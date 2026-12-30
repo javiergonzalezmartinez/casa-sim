@@ -2,9 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gemelo digital de la casa · placas, aerotermia y tarifa</title>
-<meta name="description" content="Simulación hora a hora de una casa con 10 kWp de placas y aerotermia: autoconsumo, batería virtual y qué pasaría con una batería, más placas o otra tarifa.">
+<meta name="claude:search" content="Simulador hora a hora de una casa con placas solares y aerotermia. Se mueven placas, batería, tarifa, potencia contratada y consumo, y se ve la factura del año, los meses y el día tipo. Calculadora de autoconsumo y batería virtual.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Simulación hora a hora de una casa con 10,62 kWp de placas y aerotermia: autoconsumo, batería virtual y qué pasaría con una batería, más placas, menos potencia u otra tarifa.">
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
@@ -15,10 +16,7 @@
       <h1>Gemelo digital de la casa</h1>
       <p id="subtitulo">Cargando…</p>
     </div>
-    <div class="aviso" id="aviso-datos">
-      Perfiles <strong>sintéticos</strong> calibrados con las facturas reales. No son lecturas del contador.
-      <a href="OVERVIEW.md">Cómo funciona el modelo</a>
-    </div>
+    <div class="aviso" id="aviso-datos"></div>
   </div>
 </header>
 
@@ -33,14 +31,20 @@
       <div class="presets" id="presets"></div>
 
       <div class="campo">
-        <label for="pv">Placas <output id="pv-out">10 kWp</output></label>
-        <input type="range" id="pv" min="0" max="20" step="0.5" value="10">
+        <label for="pv">Placas <output id="pv-out"></output></label>
+        <input type="range" id="pv" min="0" max="20" step="0.02">
       </div>
 
       <div class="campo">
-        <label for="bateria">Batería física <output id="bateria-out">0 kWh</output></label>
-        <input type="range" id="bateria" min="0" max="20" step="1" value="0">
-        <div class="pista">Capacidad nominal. El modelo usa el 90 % y un 90 % de ida y vuelta.</div>
+        <label for="bateria">Batería física <output id="bateria-out"></output></label>
+        <input type="range" id="bateria" min="0" max="20" step="1">
+        <div class="pista">Capacidad nominal. El modelo usa el 90&nbsp;% y pierde un 10&nbsp;% entre cargar y descargar.</div>
+      </div>
+
+      <div class="campo">
+        <label for="potencia">Potencia contratada <output id="potencia-out"></output></label>
+        <input type="range" id="potencia" min="3" max="10" step="0.5">
+        <div class="pista" id="pista-potencia"></div>
       </div>
 
       <div class="campo">
@@ -49,35 +53,27 @@
       </div>
 
       <div class="campo">
-        <label for="precio">Precio de la energía <output id="precio-out">0,138153</output></label>
-        <input type="range" id="precio" min="0.06" max="0.30" step="0.0005" value="0.138153">
-        <div class="pista" id="pista-precio">Precio plano de tu tarifa actual.</div>
+        <label for="precio">Precio de la energía <output id="precio-out"></output></label>
+        <input type="range" id="precio" min="0.06" max="0.30" step="0.0005">
+        <div class="pista" id="pista-precio"></div>
       </div>
 
       <div class="campo">
-        <label for="escala">Consumo de la casa <output id="escala-out">100 %</output></label>
-        <input type="range" id="escala" min="0.6" max="1.4" step="0.02" value="1">
-        <div class="pista">Si tus facturas no cuadran, mueve esto.</div>
+        <label for="escala">Consumo de la casa <output id="escala-out"></output></label>
+        <input type="range" id="escala" min="0.6" max="1.4" step="0.02">
+        <div class="pista">100 % es lo que midió el contador en 2026.</div>
       </div>
 
-      <div class="campo">
-        <div class="interruptor">
-          <input type="checkbox" id="flexible">
-          <label for="flexible">Agua caliente y depuradora al mediodía</label>
-        </div>
-      </div>
-
-      <div class="campo">
-        <label for="termino">Término de potencia <output id="termino-out">54 €/mes</output></label>
-        <input type="range" id="termino" min="0" max="100" step="1" value="54">
-        <div class="pista">No cambia con placas ni batería. Sólo lo separo para ver cuánto pesa.</div>
+      <div class="interruptor">
+        <input type="checkbox" id="flexible">
+        <label for="flexible">Calentar el agua a mediodía (12-17 h)</label>
       </div>
 
       <p class="nota" id="nota-modelo"></p>
     </aside>
 
     <section>
-      <div class="tarjeta">
+      <div class="tarjeta" id="tarjeta-factura">
         <div class="factura-grande">
           <span class="cifra" id="total-cifra">—</span>
           <span class="unidad">al año, energía + potencia</span>
@@ -89,23 +85,35 @@
 
       <div class="tarjeta">
         <h2>Mes a mes</h2>
-        <p class="sub">Lo que producen las placas (autoconsumo + vertido) contra lo que gasta la casa.</p>
-        <div id="grafico-meses"></div>
+        <p class="sub">Lo que producen las placas contra lo que gasta la casa. Toca un mes para ver su factura y su día tipo.</p>
+        <div class="grafico" id="grafico-meses"></div>
+        <div class="leyenda">
+          <span><i class="c-auto"></i>Autoconsumo</span>
+          <span><i class="c-vertido"></i>Vertido a la red</span>
+          <span><i class="c-consumo linea"></i>Consumo de la casa</span>
+        </div>
+        <div class="detalle-mes" id="detalle-mes" aria-live="polite"></div>
+        <details>
+          <summary>Ver los doce meses en tabla</summary>
+          <div class="desliza" id="tabla-meses"></div>
+        </details>
       </div>
 
       <div class="tarjeta">
-        <h2>Día tipo</h2>
-        <p class="sub">Media de todas las horas de ese mes, con la batería que tengas puesta.</p>
-        <div class="conmutador" id="conmutador-dia">
-          <button data-mes="0" class="activo">Enero</button>
-          <button data-mes="6">Julio</button>
+        <h2 id="titulo-dia">Día tipo</h2>
+        <p class="sub">Media de todos los días del mes, en hora de reloj. Pasa el dedo por el gráfico para leer cada hora.</p>
+        <div class="grafico" id="grafico-dia"></div>
+        <div class="lectura" id="lectura-dia"></div>
+        <div class="leyenda">
+          <span><i class="c-sol linea"></i>Producción</span>
+          <span><i class="c-consumo linea"></i>Consumo</span>
+          <span><i class="c-compra linea"></i>Compra a la red</span>
         </div>
-        <div id="grafico-dia"></div>
       </div>
 
       <div class="tarjeta">
         <h2>Qué mueve la factura</h2>
-        <p class="sub">Cada palanca medida por separado desde tu situación actual, sin tocar los controles de la izquierda.</p>
+        <p class="sub">Cada palanca por separado, medida desde tu casa de hoy. No depende de los controles.</p>
         <div id="palancas"></div>
       </div>
     </section>
@@ -113,26 +121,30 @@
 
   <section class="tarjeta">
     <h2>El modelo contra la realidad</h2>
-    <p class="sub">El modelo sintético del principio contra lo que de verdad midieron el contador y el inversor. Se queda aquí a propósito: enseña cuánto se equivocaba una estimación hecha con cuatro datos y por qué hacía falta el dato medido.</p>
-    <div id="validacion"></div>
+    <p class="sub">Los totales de cada día son medidos. Lo que pone el modelo es a qué hora se gastan, y eso sólo se puede contrastar con lo que cruza el contador.</p>
+    <div id="validacion-reparto"></div>
+    <details>
+      <summary>Cuánto fallaba el modelo sintético del principio</summary>
+      <p class="sub">Se queda aquí a propósito: enseña cuánto se equivocaba una estimación hecha con cuatro datos y por qué hacía falta el dato medido.</p>
+      <div id="validacion"></div>
+    </details>
   </section>
 
   <section class="tarjeta">
     <h2>Contrastar con tu contador</h2>
-    <p class="sub">Apunta los kWh que te da el portal de tu distribuidora (i-de) cada mes. Se guardan en este navegador y el modelo se compara contigo, no consigo mismo.</p>
-    <div class="rejilla-contraste" id="contraste-entradas"></div>
-    <div id="contraste-tabla"></div>
+    <p class="sub">Apunta los kWh de cada factura, o los del portal de i-de. Ese contador sólo ve lo que <strong>compras a la red</strong>, no todo lo que gasta la casa, así que se compara con la compra del modelo. Se guarda en este navegador.</p>
+    <div id="contraste"></div>
+    <p class="sub" id="contraste-resumen"></p>
   </section>
 
   <section class="tarjeta">
     <h2>Qué es real y qué es supuesto</h2>
-    <p class="sub">Todo lo que entra en el modelo, con su procedencia. Lo marcado como supuesto se puede cambiar en el código y en los controles.</p>
+    <p class="sub">Todo lo que entra en el modelo, con su procedencia.</p>
     <div id="fuentes"></div>
   </section>
 
   <section class="tarjeta">
     <h2>Cómo se calcula</h2>
-    <p class="sub">Sin librerías, sin datos de satélite y sin llamar a ningún servicio: todo se calcula aquí, en tu navegador.</p>
     <ul class="lista-metodo" id="metodo"></ul>
   </section>
 </main>
@@ -141,6 +153,10 @@
   Gemelo digital de la casa · modelo abierto, sin dependencias ·
   <a href="https://github.com/javiergonzalezmartinez/casa-sim">código en GitHub</a>
 </footer>
+
+<div class="barra-fija" id="barra-fija" aria-hidden="true">
+  <strong id="fija-total"></strong><span>al año</span><span class="delta" id="fija-delta"></span>
+</div>
 
 <script src="datos.js"></script>
 <script src="motor.js"></script>

@@ -1,6 +1,6 @@
 # Cómo funciona el modelo
 
-Todo se calcula para un año de 8.760 horas. No hay datos de satélite ni servicios externos: la física está escrita a mano y el nivel lo fijan los cuatro datos reales de la casa.
+Todo se calcula para un año de 8.760 horas. No hay datos de satélite ni servicios externos: la física está escrita a mano y el nivel lo fijan los totales diarios medidos. Las secciones 1 y 2 describen el modelo sintético, del que hoy sólo se usa la forma de cada día.
 
 ## 1. Demanda
 
@@ -20,58 +20,78 @@ Los dos parámetros que se ajustan a las facturas son el consumo base diario y l
 ## 2. Producción
 
 1. Posición del sol para la latitud de Talavera (39,96° N) con la declinación de Cooper.
-2. Irradiancia de cielo claro: Haurwitz para la global horizontal, Erbs para la fracción difusa, incidencia sobre el plano a 30° y azimut sur.
-3. Factor de nubosidad diario con semilla fija (reproducible), con media 1 en cada mes.
-4. Escalado mensual para que el total coincida con el rendimiento calibrado.
+2. Paso de hora de reloj a hora solar: longitud, ecuación del tiempo y horario de verano. En Talavera el sol culmina hacia las 13:20 en invierno y las 14:20 en verano. El consumo va en hora de reloj, así que la producción también.
+3. Irradiancia de cielo claro: Haurwitz para la global horizontal, Erbs para la fracción difusa, incidencia sobre el plano a 30° y orientación sur.
+4. Factor de nubosidad diario con semilla fija (reproducible), con media 1 en cada mes.
+5. Escalado mensual para que el total coincida con el rendimiento calibrado.
 
 El rendimiento calibrado es de **~1.140 kWh/kWp al año**, que sale de que en julio se viertan ~1.000 kWh con 10 kWp. Está por debajo del óptimo teórico de Toledo (~1.600 kWh/kWp): puede ser orientación, sombras o el optimizador que lleva sin comunicar desde el 27 de noviembre. **Es una pregunta abierta, no una conclusión.**
 
 ## 3. Batería
 
-Despacho voraz hora a hora: carga todo el excedente hasta llenar y descarga todo el déficit hasta vaciar. 90 % de profundidad de descarga, 90 % de rendimiento de ida y vuelta repartido entre carga y descarga, 5 kW de potencia máxima. No es un optimizador; es lo que hace un inversor híbrido sin gestión.
+Despacho voraz hora a hora: carga todo el excedente hasta llenar y descarga todo el déficit hasta vaciar. 90 % de profundidad de descarga, 90 % de rendimiento de ida y vuelta repartido entre carga y descarga, 5 kW de potencia máxima. No es un optimizador; es lo que hace un inversor híbrido sin gestión. Los ciclos son la energía descargada entre la capacidad nominal.
 
 ## 4. Tarifa y batería virtual
 
-- Precio por hora: plano en Naturgy "Por Uso"; punta/llano/valle en la tarifa con discriminación horaria (laborables: punta 10-14 y 18-22 h, valle 0-8 h, resto llano; fines de semana todo valle).
-- El excedente se paga a 0,06 €/kWh.
-- Con batería virtual, el valor del excedente se resta de la factura del mes y lo que sobra queda como saldo para los meses siguientes. Sin ella, lo que sobra se pierde.
-- El término de potencia se cuenta aparte (54 €/mes) porque no depende de nada de lo anterior.
+- Precio por hora: plano en Naturgy "Por Uso"; punta/llano/valle en la tarifa con discriminación horaria (laborables: punta 10-14 y 18-22 h, valle 0-8 h, resto llano; fines de semana y festivos nacionales de fecha fija, todo valle); precio real de cada hora en el PVPC.
+- El excedente se paga a 0,06 €/kWh. En el PVPC se paga a precio de mercado, que a mediodía es mucho menor que el de compra.
+- Cada mes el excedente descuenta como mucho lo que se ha comprado: es el tope legal.
+- Con batería virtual, lo que pasa del tope queda como saldo y descuenta las facturas siguientes enteras, término de potencia incluido ([condiciones de Naturgy](https://www.naturgy.es/files/Condiciones_BV.pdf)). Sin ella, se pierde.
+- El término de potencia son 5,4 €/mes por kW contratado: 54 €/mes con 10 kW.
 
 ## 5. Datos reales (desde diciembre de 2026)
 
-El modelo ya no adivina: `datos/reales.json` trae el consumo y la producción **diarios** medidos por el contador y el inversor de SolarEdge (sitio 1778147). Se descargan con `herramientas/sincronizar.py` y la API v2, que necesita OAuth y rota el `refresh_token` en cada llamada.
+`datos/diario_2026.json` trae el consumo y la producción **diarios** medidos por el contador y el inversor de SolarEdge (sitio 1778147). Los baja `herramientas/sincronizar.py` con la API v2, que necesita OAuth y rota el `refresh_token` en cada llamada. `casa_sim/reales.py` los reparte por horas en `datos/reales.json`.
 
-- 341 de los 365 días de 2026 tienen medida. Los 24 restantes usan el perfil sintético y se pueden contar en la web.
-- Dentro de cada día, el reparto horario se hace con la forma del modelo (grados-día, COP, geometría solar) escalada al total medido. **Los totales son reales; la forma de la hora es modelada**, y así se dice.
-- La familia se mudó el **1 de julio de 2026**. De ahí en adelante el consumo es suyo (5.445 kWh en 183 días medidos); antes, el histórico es del dueño anterior y sólo sirve de referencia.
+- 340 de los 365 días de 2026 tienen medida completa. El día de la descarga no cuenta, porque está a medias.
+- Los 25 restantes, casi todos del corte del 29 de mayo al 20 de junio, llevan la media de los cinco días medidos anteriores y los cinco posteriores.
+- Dentro de cada día, el reparto horario se hace con la forma del modelo escalada al total medido. **Los totales son reales; la forma de la hora es modelada.**
+- La familia se mudó el **1 de julio de 2026**. De ahí en adelante el consumo es suyo (5.421 kWh en 182 días medidos); antes, el histórico es del dueño anterior.
+- Del 11 al 21 de junio la producción medida es la mitad de la normal (~34 kWh al día en vez de ~62). Puede que uno de los dos inversores estuviera parado o sin comunicar.
 
 ## 6. Validación
 
-El modelo sintético del principio, contra lo que mide el contador:
+**Los totales.** El modelo sintético del principio, contra lo que mide el contador:
 
 | Dato | Modelo sintético | Medido | Error |
 |---|---|---|---|
 | Consumo en enero | 1.239 kWh | 1.783 kWh | −30,5 % |
 | Consumo en julio | 232 kWh | 1.081 kWh | −78,5 % |
-| Consumo en diciembre | 1.209 kWh | 1.329 kWh | −9,0 % |
-| Consumo del año | 6.948 kWh | 11.566 kWh | −39,9 % |
-| Producción del año | 12.086 kWh | 12.071 kWh | +0,1 % |
+| Consumo en diciembre | 1.209 kWh | 1.305 kWh | −7,4 % |
+| Consumo del año | 6.948 kWh | 11.541 kWh | −39,8 % |
+| Producción del año | 12.086 kWh | 12.059 kWh | +0,2 % |
 
-La producción acertaba; el consumo se quedaba corto por todos lados, y sobre todo en verano: los ~220 kWh de julio que teníamos anotados eran la energía **facturada** de la red, no lo que gasta la casa. Por eso el proyecto pasa a usar el dato medido.
+La producción acertaba; el consumo se quedaba corto, sobre todo en verano: los ~220 kWh de julio que teníamos anotados eran la energía **facturada** de la red, no lo que gasta la casa.
 
-El pico sale bajo porque el modelo promedia cada hora y la captura del inversor es un instante con depuradora, agua caliente y cocina a la vez. Se corrige con datos a 15 minutos.
+**El reparto por horas.** Esos 220 kWh sí sirven para comprobar a qué hora se gasta, porque comprar o no comprar depende de eso:
+
+| Julio | Modelo | Anotado | Error |
+|---|---|---|---|
+| Compra a la red | 330 kWh | ~220 kWh | +50 % |
+| Vertido | 1.073 kWh | ~1.000 kWh | +7 % |
+
+El modelo compra de más porque multiplica todas las cargas por igual para llegar al total medido, incluida el agua caliente de las siete de la mañana. Lo que falta en verano es más probable que sea refrigeración, por la tarde. Se ha probado cuánto importa:
+
+| Forma del día | Factura anual | Ahorro de la batería de 10 kWh |
+|---|---|---|
+| Todo lo que falta es climatización | 1.093 € | 131 € |
+| La actual | 1.147 € | 170 € |
+| Consumo plano las 24 h | 1.198 € | 171 € |
+
+La factura se mueve un 5 % y ninguna conclusión cambia: con cualquiera de las tres, la batería tarda más de 24 años en pagarse y la discriminación horaria sale más cara.
 
 ## 7. Limitaciones
 
-- El consumo es sintético. La tabla de contraste de la web existe para corregirlo con los meses reales.
+- El reparto dentro del día es modelado. Se arregla con la curva horaria de SolarEdge.
+- **Impuestos.** El modelo no añade ninguno. Si los 0,138 €/kWh y los 54 €/mes van sin IVA ni impuesto eléctrico, la factura real es cerca de un 27 % mayor.
+- La potencia contratada se trata como proporcional (5,4 €/kW al mes). El modelo no sabe si 8 kW bastan: eso lo dice el maxímetro.
+- El excedente del PVPC se valora al precio del mercado diario, sin descontar desvíos.
 - No modela el arranque de la aerotermia ni el consumo de standby del inversor.
-- No hay precios de mercado ni vertido a precio horario: el excedente va a 0,06 €/kWh fijos.
 - No incluye coche eléctrico. Si llega, es una carga nueva de 2.500-3.500 kWh/año y cambia el resultado de la batería.
-- El saldo de la batería virtual se modela como euros que se arrastran sin caducidad; en la factura real conviene comprobar topes y condiciones.
+- El saldo de la batería virtual caduca a los cinco años y se pierde al cambiar de comercializadora. El modelo no llega a acumular tanto.
 
 ## 8. Lo siguiente
 
-1. Bajar días horarios de muestra (primavera, verano, otoño, invierno) y afinar la forma del día, que ahora es modelada.
-2. Completar los 24 días sin dato y traer el histórico desde 2020 como referencia.
+1. Bajar la curva horaria de SolarEdge y quitar la forma modelada.
+2. Mirar en la factura si los precios llevan impuestos, y en i-de el maxímetro de enero y febrero.
 3. Añadir el coche eléctrico como carga configurable.
-4. Comparar el término de potencia con la potencia realmente demandada, cuando haya un invierno de datos.

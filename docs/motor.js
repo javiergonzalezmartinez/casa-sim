@@ -1,33 +1,34 @@
 /* Motor de cálculo del gemelo. Sin DOM: se puede probar con node.
-   Es el mismo algoritmo que casa_sim/ (Python); tests/motor.test.js comprueba
-   que los dos dan la misma factura base. */
+   Es el mismo algoritmo que casa_sim/ (Python). `D.paridad` trae varios casos
+   ya calculados en Python y tests/motor.test.js comprueba que salen igual. */
 (function (raiz) {
   'use strict';
 
   var DIAS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var HORAS = 8760;
+  var PROFUNDIDAD = 0.9;   // fracción usable de la batería
+  var RENDIMIENTO = 0.9;   // ida y vuelta
+  var POTENCIA_W = 5000;   // límite de carga y descarga
 
-  // Hora del año -> mes y día de la semana (1 de enero de 2026 fue jueves).
-  var MES = new Uint8Array(HORAS);
-  var DOW = new Uint8Array(HORAS);
-  (function () {
-    var i = 0, dia = 0;
-    for (var m = 0; m < 12; m++) {
-      for (var k = 0; k < DIAS[m]; k++) {
-        var dow = (3 + dia) % 7;
-        for (var h = 0; h < 24; h++) { MES[i] = m; DOW[i] = dow; i++; }
-        dia++;
-      }
+  // Precio de compra en la hora i. El 1 de enero de 2026 fue jueves.
+  function precioHora(datos, tarifaId, i, precioFijo) {
+    var t = datos.tarifas[tarifaId];
+    if (t.precios_serie) {
+      var v = t.precios_serie[i];
+      return v === null ? t.precio_medio : v;
     }
-  })();
-
-  function precioHora(tarifas, tarifaId, i, precioFijo) {
-    var t = tarifas[tarifaId];
     if (!t.precios_horarios) return precioFijo;
-    var h = i % 24, finde = DOW[i] >= 5;
-    if (finde || h < 8) return t.precios_horarios.valle;
+    var h = i % 24, dia = Math.floor(i / 24);
+    var valle = (3 + dia) % 7 >= 5 || datos.festivos.indexOf(dia) >= 0;
+    if (valle || h < 8) return t.precios_horarios.valle;
     if ((h >= 10 && h < 14) || (h >= 18 && h < 22)) return t.precios_horarios.punta;
     return t.precios_horarios.llano;
+  }
+
+  // Lo que pagan por un kWh vertido en la hora i.
+  function precioExcedente(t, i) {
+    if (!t.excedente_serie || t.excedente_serie[i] === null) return t.excedente_eur_kwh;
+    return t.excedente_serie[i];
   }
 
   function simular(datos, cfg) {
@@ -35,110 +36,79 @@
     var pvUnit = datos.pv_w_por_kwp;
     var t = datos.tarifas[cfg.tarifa];
     var precioFijo = (cfg.precio === null || cfg.precio === undefined) ? t.precio_kwh : cfg.precio;
-    var exc = t.excedente_eur_kwh;
-    var usable = cfg.bateria * 0.9;
-    var eta = Math.sqrt(0.9);
-    var pmax = 5000;
+    // Cada paso es una hora, así que W y Wh son el mismo número: todo en Wh.
+    var usable = cfg.bateria * 1000 * PROFUNDIDAD;
+    var eta = Math.sqrt(RENDIMIENTO);
 
-    var compra = new Float32Array(HORAS);
-    var vertido = new Float32Array(HORAS);
-    var socH = new Float32Array(HORAS);
-    var soc = 0, ciclada = 0, consumoKwh = 0, prodKwh = 0;
+    var soc = 0, descargadaWh = 0, saldo = 0, i = 0, picoW = 0;
+    var tot = { consumo: 0, produccion: 0, compra: 0, vertido: 0, coste: 0, descuento: 0 };
+    var porMes = [], dias = [];
 
-    for (var i = 0; i < HORAS; i++) {
-      var dem = consumo[i] * cfg.escala;
-      var pv = pvUnit[i] * cfg.pv;
-      consumoKwh += dem / 1000;
-      prodKwh += pv / 1000;
-      var neto = pv - dem;
-      if (usable > 0) {
-        if (neto > 0) {
-          var hueco = (usable - soc) / eta;
-          var carga = Math.min(neto, hueco, pmax);
-          soc += carga * eta;
-          ciclada += carga * eta;
-          vertido[i] = neto - carga;
-        } else {
-          var falta = -neto;
-          var descarga = Math.min(falta, soc * eta, pmax);
-          soc -= descarga / eta;
-          ciclada += descarga;
-          compra[i] = falta - descarga;
-        }
-      } else {
-        compra[i] = Math.max(0, -neto);
-        vertido[i] = Math.max(0, neto);
-      }
-      socH[i] = soc;
-    }
-
-    var porMes = [];
-    var idx = 0, saldo = 0, energia = 0, compraKwh = 0, vertidoKwh = 0;
     for (var m = 0; m < 12; m++) {
-      var horas = DIAS[m] * 24;
-      var ck = 0, vk = 0, coste = 0, consMes = 0;
-      for (var j = idx; j < idx + horas; j++) {
-        ck += compra[j] / 1000;
-        vk += vertido[j] / 1000;
-        consMes += (cfg.flexible ? datos.consumo_flex_w[j] : datos.consumo_w[j]) * cfg.escala / 1000;
-        coste += compra[j] / 1000 * precioHora(datos.tarifas, cfg.tarifa, j, precioFijo);
+      var mes = { mes: m, consumo: 0, produccion: 0, compra: 0, vertido: 0, coste: 0, excedente: 0 };
+      var perfil = { consumo: [], pv: [], compra: [], soc: [] };
+      for (var h = 0; h < 24; h++) {
+        perfil.consumo.push(0); perfil.pv.push(0); perfil.compra.push(0); perfil.soc.push(0);
       }
-      var valorExc = vk * exc;
-      var netoMes = coste - valorExc;
-      var pagado;
-      if (t.bateria_virtual) {
-        netoMes -= saldo;
-        if (netoMes < 0) { saldo = -netoMes; pagado = 0; } else { pagado = netoMes; saldo = 0; }
-      } else {
-        pagado = Math.max(0, netoMes); saldo = 0;
+      for (var fin = i + DIAS[m] * 24; i < fin; i++) {
+        var dem = consumo[i] * cfg.escala;
+        var pv = pvUnit[i] * cfg.pv;
+        var neto = pv - dem, compra = 0, vertido = 0;
+        if (neto > 0) {
+          var carga = usable > 0 ? Math.min(neto, (usable - soc) / eta, POTENCIA_W) : 0;
+          soc += carga * eta;
+          vertido = neto - carga;
+        } else {
+          var descarga = usable > 0 ? Math.min(-neto, soc * eta, POTENCIA_W) : 0;
+          soc -= descarga / eta;
+          descargadaWh += descarga;
+          compra = -neto - descarga;
+        }
+        if (dem > picoW) picoW = dem;
+        mes.consumo += dem / 1000;
+        mes.produccion += pv / 1000;
+        mes.compra += compra / 1000;
+        mes.vertido += vertido / 1000;
+        mes.coste += compra / 1000 * precioHora(datos, cfg.tarifa, i, precioFijo);
+        mes.excedente += vertido / 1000 * precioExcedente(t, i);
+        var hd = i % 24, k = 1000 * DIAS[m];
+        perfil.consumo[hd] += dem / k;
+        perfil.pv[hd] += pv / k;
+        perfil.compra[hd] += compra / k;
+        perfil.soc[hd] += soc / k;
       }
-      energia += pagado;
-      compraKwh += ck;
-      vertidoKwh += vk;
-      porMes.push({
-        mes: m, consumo: consMes, autoconsumo: consMes - ck, compra: ck, vertido: vk,
-        produccion: consMes - ck + vk, coste: coste, excedente: valorExc,
-        pagado: pagado, saldo: saldo
-      });
-      idx += horas;
+
+      // El excedente descuenta hasta lo comprado; el resto va al saldo, que se
+      // gasta en los meses siguientes contra toda la factura.
+      var compensado = Math.max(0, Math.min(mes.coste, mes.excedente));
+      var aPagar = mes.coste - compensado + cfg.termino;
+      var usado = Math.min(saldo, aPagar);
+      saldo -= usado;
+      if (t.bateria_virtual) saldo += mes.excedente - compensado;
+      mes.descuento = compensado + usado;
+      mes.pagado = aPagar - usado;
+      mes.saldo = saldo;
+      mes.autoconsumo = mes.consumo - mes.compra;
+      Object.keys(tot).forEach(function (c) { tot[c] += mes[c]; });
+      porMes.push(mes);
+      dias.push(perfil);
     }
 
-    var dias = {};
-    [0, 6].forEach(function (mes) {
-      var base = 0;
-      for (var q = 0; q < mes; q++) base += DIAS[q];
-      var inicio = base * 24;
-      var diasMes = DIAS[mes];
-      var perfil = { consumo: [], pv: [], compra: [], soc: [] };
-      for (var h2 = 0; h2 < 24; h2++) {
-        var sc = 0, sp = 0, scomp = 0, ssoc = 0;
-        for (var d2 = 0; d2 < diasMes; d2++) {
-          var ih = inicio + d2 * 24 + h2;
-          sc += (cfg.flexible ? datos.consumo_flex_w[ih] : datos.consumo_w[ih]) * cfg.escala;
-          sp += datos.pv_w_por_kwp[ih] * cfg.pv;
-          scomp += compra[ih];
-          ssoc += socH[ih];
-        }
-        perfil.consumo.push(sc / diasMes / 1000);
-        perfil.pv.push(sp / diasMes / 1000);
-        perfil.compra.push(scomp / diasMes / 1000);
-        perfil.soc.push(ssoc / diasMes);
-      }
-      dias[mes] = perfil;
-    });
-
+    var potencia = cfg.termino * 12;
     return {
-      consumoKwh: consumoKwh,
-      prodKwh: prodKwh,
-      autoconsumoKwh: consumoKwh - compraKwh,
-      compraKwh: compraKwh,
-      vertidoKwh: vertidoKwh,
-      cobertura: consumoKwh > 0 ? 100 * (consumoKwh - compraKwh) / consumoKwh : 0,
-      energia: energia,
-      potencia: cfg.termino * 12,
-      total: energia + cfg.termino * 12,
+      consumoKwh: tot.consumo,
+      prodKwh: tot.produccion,
+      autoconsumoKwh: tot.consumo - tot.compra,
+      compraKwh: tot.compra,
+      vertidoKwh: tot.vertido,
+      cobertura: tot.consumo > 0 ? 100 * (tot.consumo - tot.compra) / tot.consumo : 0,
+      compraEur: tot.coste,
+      descuento: tot.descuento,
+      potencia: potencia,
+      total: tot.coste - tot.descuento + potencia,
       saldo: saldo,
-      ciclada: ciclada,
+      descargadaKwh: descargadaWh / 1000,
+      picoKw: picoW / 1000,
       porMes: porMes,
       dias: dias
     };

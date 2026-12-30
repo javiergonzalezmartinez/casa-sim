@@ -1,33 +1,49 @@
-# Meter datos reales
+# Los datos y cómo se actualizan
 
-El modelo arranca con perfiles sintéticos calibrados. Aquí se explica cómo sustituirlos por lo que de verdad pasó en la casa.
+| Archivo | Qué es | Quién lo escribe |
+|---|---|---|
+| `diario_2026.json` | Totales diarios medidos por SolarEdge | `herramientas/sincronizar.py` |
+| `reales.json` | Esos totales repartidos por horas. Es lo que lee el modelo | `sincronizar.py` o `python3 -m casa_sim reconstruir` |
+| `pvpc_2026.json` | PVPC y mercado diario, hora a hora | `python3 -m casa_sim precios` |
+| `ejemplo_export.csv` | Muestra del CSV que entiende el importador | a mano |
 
-## Producción (SolarEdge)
+Después de cambiar cualquiera de ellos hay que regenerar la web con `python3 -m casa_sim demo`.
 
-**Opción A, CSV del portal.** En monitoring.solaredge.com: *Dashboard → Charts → Export → CSV*, con resolución horaria y el año entero. Después:
+## SolarEdge por API v2
+
+La v1 se apagó el 3 de noviembre de 2026, así que lo que hay en internet ya no vale. La v2 pide una aplicación del *developer console* de SolarEdge y autentica con OAuth 2.0. El secreto y los tokens van **fuera del repositorio**; sus rutas se pasan por variables de entorno:
+
+```bash
+export SOLAREDGE_SECRET_PATH=...   # archivo con el secreto del cliente
+export SOLAREDGE_TOKENS_PATH=...   # JSON con el refresh_token; se reescribe en cada uso
+export SOLAREDGE_CRUDO_PATH=...    # carpeta para guardar las respuestas
+python3 herramientas/sincronizar.py --desde 2026-01 --hasta 2026-12
+```
+
+Los meses ya cerrados se leen de la copia guardada. El mes en curso se pide siempre, y el día de la descarga no cuenta como medido porque está a medias.
+
+`--hora 2026-07-15` baja además la curva horaria de un día a `horario_muestra.json`. El modelo todavía no la usa: es lo que falta para quitar la forma modelada.
+
+## Precios del PVPC
+
+```bash
+python3 -m casa_sim precios
+```
+
+Sale de la API pública de Red Eléctrica, sin clave. Red Eléctrica bloquea algunos servidores en la nube: si da error, prueba desde el ordenador de casa.
+
+## CSV
 
 ```bash
 python3 -m casa_sim importar datos/mi_export.csv
 ```
 
-El importador busca solo la columna de fecha y la de potencia (o energía) y acepta separador `,` o `;`, fechas ISO o `dd/mm/aaaa` y decimales con coma o con punto. Vale también para la curva de la distribuidora.
+Vale para el CSV del portal de SolarEdge (*Dashboard → Charts → Export*). Busca solo la columna de fecha y la de potencia o energía, y acepta separador `,` o `;`, fechas ISO o `dd/mm/aaaa` y decimales con coma o con punto. Sólo resume: no cambia el modelo.
 
-**Opción B, API v2.** La v1 se apagó el 3 de noviembre de 2026, así que lo que hay en internet ya no vale. La v2 pide una aplicación creada en el *developer console* de SolarEdge y autentica con OAuth 2.0 o con una cabecera `X-API-Key`. El cliente está escrito (`casa_sim/solaredge_api.py`) pero **sin probar**: falta la credencial.
-
-```bash
-export SOLAREDGE_API_KEY=...
-python3 -m casa_sim solaredge --sitios
-python3 -m casa_sim solaredge --site-id 1234567 --anio 2026
-```
-
-Dos cosas que conviene saber antes de pedirle nada al instalador: el portal de monitorización **no funciona en móvil**, sólo en ordenador; y con la v2 un propietario puede darse de alta en el *developer console* y autorizar su propia instalación sin pasar por la cuenta del instalador.
-
-## Consumo (distribuidora)
-
-El portal de la distribuidora (i-de) deja descargar la curva de consumo horaria del contrato por CUPS. Se exporta a CSV y se lee con el mismo importador. Es el dato que convierte el contraste mes a mes de la web en una validación de verdad.
+La curva de la distribuidora (i-de) también se lee, pero ojo: con placas, ese contador sólo ve lo que se **compra** a la red, no lo que gasta la casa. No sirve como consumo; sirve para contrastar la compra, que es lo que hace la web.
 
 ## Dónde se cambia
 
 - `casa_sim/params.py`: todos los supuestos, cada uno marcado como `factura`, `medido` o `supuesto`.
-- `casa_sim/profiles.py`: la forma del consumo (si algún día hay curva real, se sustituye `demanda_horaria_w`).
+- `casa_sim/profiles.py`: la forma del consumo dentro del día.
 - `docs/datos.js`: se regenera con `python3 -m casa_sim demo`. No se edita a mano.

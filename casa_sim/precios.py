@@ -6,8 +6,12 @@ clave ni registro**:
     GET https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real
         ?time_trunc=hour&geo_ids=8741&start_date=...&end_date=...
 
-El valor viene en EUR/MWh y ya incluye energía, peajes y cargos (sin
-impuestos). Territorio: península = 8741.
+La respuesta trae dos series, en EUR/MWh y sin impuestos (península = 8741):
+
+- ``1001``, el PVPC: lo que se paga por comprar. Incluye peajes y cargos.
+- ``600``, el mercado diario: lo que vale la energía a secas. Es lo que se usa
+  aquí como precio del excedente. El excedente **no** se paga a precio PVPC:
+  a mediodía el mercado vale una fracción, porque sobra sol en todas partes.
 
 Se guarda en `datos/pvpc_<anio>.json` para no pedirlo cada vez.
 """
@@ -20,7 +24,13 @@ import urllib.request
 
 BASE = "https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real"
 GEO_PENINSULA = "8741"
-CABECERA = {"Accept": "application/json", "User-Agent": "casa-sim/0.2"}
+CABECERA = {"Accept": "application/json", "User-Agent": "casa-sim/0.3"}
+SERIES = {"1001": "pvpc", "600": "mercado"}
+
+
+def _ruta(anio):
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(raiz, "datos", "pvpc_%d.json" % anio)
 
 
 def _peticion(desde, hasta, geo=GEO_PENINSULA):
@@ -35,52 +45,66 @@ def _peticion(desde, hasta, geo=GEO_PENINSULA):
         return json.loads(respuesta.read().decode("utf-8"))
 
 
+def interpretar(datos):
+    """De la respuesta de REData a {"pvpc": {hora: EUR/kWh}, "mercado": {...}}.
+
+    El mercado diario va por cuartos de hora desde octubre de 2025: si llegan
+    varios valores de la misma hora se promedian.
+    """
+    salida = {"pvpc": {}, "mercado": {}}
+    for bloque in datos.get("included", []):
+        nombre = SERIES.get(str(bloque.get("id")))
+        if nombre is None:
+            continue
+        por_hora = {}
+        for valor in bloque["attributes"]["values"]:
+            por_hora.setdefault(valor["datetime"][:13] + ":00", []).append(float(valor["value"]))
+        for hora, valores in por_hora.items():
+            salida[nombre][hora] = round(sum(valores) / len(valores) / 1000.0, 5)
+    return salida
+
+
 def descargar_mes(anio, mes, geo=GEO_PENINSULA):
-    """Devuelve {datetime: EUR/kWh} de un mes."""
+    """Precios de un mes, con las dos series."""
     inicio = dt.date(anio, mes, 1)
     fin = dt.date(anio + (mes == 12), (mes % 12) + 1, 1) - dt.timedelta(days=1)
-    datos = _peticion("%sT00:00" % inicio.isoformat(), "%sT23:59" % fin.isoformat(), geo)
-    salida = {}
-    for bloque in datos.get("included", []):
-        if str(bloque.get("id")) != "1001":
-            continue
-        for valor in bloque["attributes"]["values"]:
-            marca = valor["datetime"][:19]
-            momento = dt.datetime.strptime(marca, "%Y-%m-%dT%H:%M:%S")
-            salida[momento] = round(float(valor["value"]) / 1000.0, 5)  # EUR/MWh -> EUR/kWh
-    return salida
+    return interpretar(_peticion("%sT00:00" % inicio.isoformat(), "%sT23:59" % fin.isoformat(), geo))
 
 
 def descargar_anio(anio, ruta=None):
     """Descarga los doce meses y escribe el JSON. Devuelve la ruta."""
-    ruta = ruta or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "datos", "pvpc_%d.json" % anio)
-    todo = {}
+    ruta = ruta or _ruta(anio)
+    todo = {"pvpc": {}, "mercado": {}}
     for mes in range(1, 13):
         try:
             bloque = descargar_mes(anio, mes)
         except Exception as error:  # noqa: BLE001
             print("  mes %02d: %s" % (mes, error))
             continue
-        for momento, precio in bloque.items():
-            todo[momento.strftime("%Y-%m-%dT%H:%M")] = precio
-        print("  mes %02d: %d horas" % (mes, len(bloque)))
+        for nombre, serie in bloque.items():
+            todo[nombre].update(serie)
+        print("  mes %02d: %d horas" % (mes, len(bloque["pvpc"])))
+    if not todo["pvpc"] or not todo["mercado"]:
+        raise RuntimeError("Red Eléctrica no ha devuelto precios; no se escribe nada")
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(todo, f, indent=0, sort_keys=True)
     return ruta
 
 
-def serie_horaria(anio, ruta=None):
-    """8.760 precios en EUR/kWh, con el mismo índice que el resto del modelo."""
-    ruta = ruta or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "datos", "pvpc_%d.json" % anio)
+def series_horarias(anio, ruta=None):
+    """{"pvpc": [8.760], "mercado": [8.760]} en EUR/kWh, o None si no hay archivo.
+
+    Las horas sin precio van a None: la que se salta en marzo y los días del
+    año que aún no han llegado.
+    """
+    ruta = ruta or _ruta(anio)
     if not os.path.exists(ruta):
         return None
     with open(ruta, encoding="utf-8") as f:
         datos = json.load(f)
-    serie = []
+    if "pvpc" not in datos or "mercado" not in datos:
+        raise ValueError("%s es de una versión anterior, sin precio de excedente: "
+                         "repite `python3 -m casa_sim precios`" % os.path.basename(ruta))
     inicio = dt.datetime(anio, 1, 1)
-    for hora in range(8760):
-        clave = (inicio + dt.timedelta(hours=hora)).strftime("%Y-%m-%dT%H:%M")
-        serie.append(datos.get(clave))
-    return serie
+    claves = [(inicio + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(8760)]
+    return {nombre: [datos[nombre].get(c) for c in claves] for nombre in ("pvpc", "mercado")}

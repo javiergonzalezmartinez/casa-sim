@@ -18,6 +18,10 @@ DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 HORAS_ANO = 8760
 ANIO_BASE = 2026  # 1 de enero = jueves; no bisiesto
 
+# Festivos nacionales de fecha fija: en la 2.0TD son valle todo el día, igual
+# que los fines de semana. Viernes Santo no cuenta porque no tiene fecha fija.
+FESTIVOS_VALLE = [(1, 1), (1, 6), (5, 1), (8, 15), (10, 12), (11, 1), (12, 6), (12, 8), (12, 25)]
+
 # La familia se mudó el 1 de julio de 2026: de ahí en adelante el consumo es
 # suyo; antes, el histórico es del dueño anterior y sólo sirve de referencia.
 FECHA_MUDANZA = "2026-07-01"
@@ -73,6 +77,8 @@ PERFIL_ACS = [0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
               0.12, 0.38, 0.18, 0.02, 0.00, 0.00,
               0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
               0.02, 0.06, 0.14, 0.08, 0.00, 0.00]
+# Agua caliente movida a las horas de sol (12-17 h de reloj).
+PERFIL_ACS_SOL = [0.0] * 12 + [0.15, 0.25, 0.25, 0.20, 0.15] + [0.0] * 7
 # Cocina: comida y cena.
 PERFIL_COCINA = [0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
                  0.02, 0.04, 0.03, 0.00, 0.00, 0.00,
@@ -107,7 +113,11 @@ TARIFA_TOU = {
     "precios_horarios": {"punta": 0.2498, "llano": 0.1800, "valle": 0.1249},
 }
 
+POTENCIA_CONTRATADA_KW = 10.0
 TERMINO_POTENCIA_EUR_MES = 54.0  # 10 kW contratados (análisis de septiembre de 2026)
+# El término es proporcional a los kW contratados, así que bajar potencia se
+# puede simular. Lo que no se sabe es el pico real: falta mirar el maxímetro.
+TERMINO_POTENCIA_EUR_KW_MES = TERMINO_POTENCIA_EUR_MES / POTENCIA_CONTRATADA_KW
 
 # --- Batería física ----------------------------------------------------------
 BATERIA_PRECIO_EUR_KWH = 420.0   # instalada, IVA incluido (supuesto)
@@ -124,12 +134,16 @@ FUENTES = [
     ("Término de potencia", "~54 EUR/mes", "factura", "Análisis del 11/09/2026"),
     ("Precio de la energía", "0,138153 EUR/kWh plano", "factura", 'Tarifa "Por Uso"'),
     ("Excedentes", "0,06 EUR/kWh + batería virtual", "factura", "Tarifa Por Uso"),
+    ("Saldo de la batería virtual", "paga toda la factura, caduca a los 5 años", "factura",
+     "Condiciones de la Batería Virtual de Naturgy"),
     ("Placas", "10,62 kWp", "medido", "SolarEdge, sitio 1778147"),
     ("Vertido en verano", "~1.000 kWh/mes", "medido", "Portal de SolarEdge"),
     ("Contador de consumo", "medido por SolarEdge", "medido", "Sitio 1778147, desde 2020"),
     ("Mudanza", "1 de julio de 2026", "medido", "Javi, 30/12/2026"),
     ("Demanda máxima en verano", "~5,4 kW a mediodía", "medido", "Captura del inversor, 12/09/2026"),
     ("Aerotermia", "calefacción + ACS", "medido", "Confirmado por Javi"),
+    ("Reparto dentro del día", "forma modelada", "supuesto", "Falta la curva horaria de SolarEdge"),
+    ("Impuestos", "sin añadir", "supuesto", "Falta ver si 0,138 y 54 EUR/mes ya llevan IVA"),
     ("Orientación e inclinación", "sur, 30 grados", "supuesto", "Sin verificar"),
     ("Pérdida térmica de la casa", "0,376 kW/K", "supuesto", "Ajustada a los 1.250 kWh de enero"),
     ("Batería física", "420 EUR/kWh, 90 % ida y vuelta", "supuesto", "Precio de mercado"),

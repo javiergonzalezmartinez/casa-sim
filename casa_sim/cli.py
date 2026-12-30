@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from . import demo, model, precios, solaredge, solaredge_api
+from . import demo, model, precios, reales, solaredge, solaredge_api
 
 
 def _resumen():
@@ -13,7 +13,8 @@ def _resumen():
     print("Autoconsumo:  %8.0f kWh (%.0f %% del consumo)" % (r["autoconsumo_kwh"], r["cobertura_pct"]))
     print("Vertido:      %8.0f kWh" % r["vertido_kwh"])
     print("Compra:       %8.0f kWh" % r["compra_kwh"])
-    print("Energía:      %8.2f EUR" % r["factura"]["energia_eur"])
+    print("Compras:      %8.2f EUR" % r["factura"]["compra_eur"])
+    print("Excedente:    %8.2f EUR" % -r["factura"]["descuento_eur"])
     print("Potencia:     %8.2f EUR" % r["factura"]["termino_potencia_eur"])
     print("TOTAL:        %8.2f EUR" % r["coste_total_eur"])
     print("Saldo virtual sin usar: %.2f EUR" % r["factura"]["saldo_final_eur"])
@@ -29,7 +30,12 @@ def _validacion():
 
 def _palancas():
     for p in model.palancas():
-        payback = "nunca" if p["payback_anios"] is None else "%.0f años" % p["payback_anios"]
+        if p["payback_anios"] is None:
+            payback = "no compensa"
+        elif not p["inversion_eur"]:
+            payback = "gratis"
+        else:
+            payback = "%.0f años" % p["payback_anios"]
         print("%-58s %8.2f EUR  %s" % (p["palanca"], p["ahorro_eur"], payback))
 
 
@@ -39,6 +45,7 @@ def main(argv=None):
     sub.add_parser("resumen", help="indicadores del año base")
     sub.add_parser("validar", help="modelo contra los datos reales")
     sub.add_parser("palancas", help="qué se puede hacer y cuánto ahorra")
+    sub.add_parser("reconstruir", help="rehace datos/reales.json desde los totales diarios")
     p_demo = sub.add_parser("demo", help="genera docs/datos.js")
     p_demo.add_argument("--docs", default="docs")
     p_imp = sub.add_parser("importar", help="lee un CSV de SolarEdge y resume")
@@ -57,12 +64,19 @@ def main(argv=None):
         _palancas()
     elif args.orden == "demo":
         print("escrito", demo.construir(args.docs))
+    elif args.orden == "reconstruir":
+        print("escrito", reales.reconstruir())
     elif args.orden == "precios":
-        ruta = precios.descargar_anio(args.anio)
-        serie = precios.serie_horaria(args.anio)
-        valores = [v for v in serie if v]
-        print("escrito %s · %d horas · media %.4f EUR/kWh" %
-              (ruta, len(valores), sum(valores) / max(1, len(valores))))
+        try:
+            ruta = precios.descargar_anio(args.anio)
+        except RuntimeError as error:
+            print(error)
+            return 1
+        print("escrito", ruta)
+        for nombre, serie in precios.series_horarias(args.anio).items():
+            valores = [v for v in serie if v is not None]
+            print("  %-8s %d horas · media %.4f EUR/kWh" %
+                  (nombre, len(valores), sum(valores) / max(1, len(valores))))
     elif args.orden == "solaredge":
         if args.sitios:
             for sitio in solaredge_api.sitios():
