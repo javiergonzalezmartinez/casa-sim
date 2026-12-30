@@ -506,6 +506,7 @@
     'El gasto de enero a junio es el del dueño anterior. El primer año entero vuestro se cierra en julio de 2027.',
     'Falta ver en la factura si los 0,138 €/kWh y los 54 € al mes ya llevan impuestos. Si no los llevan, activad el interruptor de la factura.',
     'Trabaja con medias de una hora: no ve los picos de minutos que hacen saltar la luz.',
+    'De dónde sale cada cosa: el contador de i-DE manda en lo que compráis y vertéis; el inversor de SolarEdge, en lo que gastáis y en lo que dan las placas. i-DE publica con un día de retraso, así que el día de hoy va estimado y se marca como tal.',
     'La batería guarda todo lo que sobra y suelta todo lo que falta, con 5 kW de máximo. No juega con los precios.'
   ]).map(function (t) { return '<li>' + t + '</li>'; }).join('');
 

@@ -82,12 +82,31 @@
   function aplicar(datos, lectura) {
     var kwp = datos.meta.kwp;
     var casa = datos.consumo_w.slice(), flex = datos.consumo_flex_w.slice(), pv = datos.pv_w_por_kwp.slice();
+    // Días del archivo en los que el vertido no puede ser el que dice: o todo
+    // ceros con las placas de sobra, o más vertido que producción.
+    var diasSinVertido = [];
+    if (lectura.conVertido) {
+      for (var d = 0; d < 365; d++) {
+        var vDia = 0, pDia = 0, cDia = 0, gDia = 0, hay = false;
+        for (var h = d * 24; h < d * 24 + 24; h++) {
+          pDia += pv[h] * kwp;
+          gDia += casa[h];
+          if (lectura.compra[h] === null) continue;
+          hay = true; vDia += lectura.vertido[h] || 0; cDia += lectura.compra[h];
+        }
+        diasSinVertido[d] = hay && ((vDia === 0 && pDia - gDia > 5000 && cDia < 1000) || vDia > pDia + 1000);
+      }
+    }
     for (var i = 0; i < 8760; i++) {
       if (lectura.compra[i] === null) continue;
       var placas = pv[i] * kwp;
-      // Si el archivo no trae el vertido, se estima con el gasto del modelo.
-      var neto = lectura.conVertido ? lectura.compra[i] - lectura.vertido[i]
-        : lectura.compra[i] > 0 ? lectura.compra[i] : -Math.max(0, placas - casa[i]);
+      // El contador a veces trae días enteros de vertido a cero con las placas
+      // de sobra, o un vertido mayor que la producción: son huecos, no medidas.
+      var vertido = lectura.conVertido ? lectura.vertido[i] : null;
+      if (vertido !== null && diasSinVertido[Math.floor(i / 24)]) vertido = null;
+      // Con vertido medido manda el contador; si no lo hay, se estima con el gasto del modelo.
+      var neto = vertido !== null ? lectura.compra[i] - vertido
+        : placas > casa[i] ? -Math.max(0, placas - casa[i]) : lectura.compra[i];
       var nueva = Math.max(0, placas + neto);
       // Si se vierte más de lo que el modelo cree que dan las placas, manda el contador.
       if (placas + neto < 0) pv[i] = -neto / kwp;
