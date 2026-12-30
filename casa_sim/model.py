@@ -158,6 +158,70 @@ def tarifa_pvpc(anio=None):
         "bateria_virtual": False,
     }
 
+from functools import lru_cache
+
+from . import battery, params, precios, profiles, reales, solar, tariffs
+
+CONFIG_POR_DEFECTO = {
+    "pv_kwp": params.POTENCIA_PICO_KWP,
+    "usar_reales": True,
+    "bateria_kwh": 0.0,
+    "tarifa": "naturgy",
+    "carga_flexible": False,
+    "escala_consumo": 1.0,
+    "termino_potencia_eur_mes": params.TERMINO_POTENCIA_EUR_MES,
+}
+
+
+@lru_cache(maxsize=32)
+def _demanda_sintetica(flexible, escala):
+    return tuple(profiles.demanda_horaria_w(flexible=flexible, escala=escala)["total"])
+
+
+@lru_cache(maxsize=16)
+def _produccion_sintetica(kwp):
+    return tuple(solar.produccion_horaria_w(kwp=kwp))
+
+
+@lru_cache(maxsize=2)
+def _reales():
+    return reales.cargar()
+
+
+def _series(cfg):
+    """Series horarias de partida: las medidas si existen, si no las sintéticas.
+
+    Devuelve (consumo, producción, kWp de referencia de esas series).
+    """
+    datos = _reales() if cfg.get("usar_reales", True) else None
+    if datos:
+        consumo = tuple(datos["consumo_w"])
+        if cfg.get("carga_flexible"):
+            consumo = tuple(reales.flexibilizar(list(consumo)))
+        return consumo, tuple(datos["pv_w"]), float(datos["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
+    return (_demanda_sintetica(bool(cfg.get("carga_flexible")), 1.0),
+            _produccion_sintetica(float(cfg["pv_kwp"])), params.POTENCIA_PICO_KWP)
+
+
+@lru_cache(maxsize=2)
+def tarifa_pvpc(anio=None):
+    """Tarifa PVPC con la serie real de precios del año, si está descargada."""
+    anio = anio or params.ANIO_BASE
+    serie = precios.serie_horaria(anio)
+    if not serie:
+        return None
+    valores = [v for v in serie if v]
+    return {
+        "id": "pvpc",
+        "nombre": "PVPC 2.0TD (precio real %d)" % anio,
+        "precio_kwh": None,
+        "precio_medio": round(sum(valores) / len(valores), 5) if valores else 0.15,
+        "precios_serie": serie,
+        "excedente_eur_kwh": 0.0,
+        "excedente_horario": True,
+        "bateria_virtual": False,
+    }
+
 
 def _config(**cambios):
     cfg = dict(CONFIG_POR_DEFECTO)
