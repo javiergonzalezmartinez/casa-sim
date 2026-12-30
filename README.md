@@ -12,6 +12,7 @@ Simulación hora a hora de una casa con **10 kWp de placas, aerotermia y baterí
 - ¿Se paga una batería física teniendo la batería virtual de Naturgy?
 - ¿Compensa pasarme a discriminación horaria?
 - ¿Qué palanca mueve más la factura: placas, batería, tarifa o hábitos?
+- ¿Me conviene el PVPC o una tarifa con discriminación horaria? (comparador con los precios reales de Red Eléctrica)
 - ¿El modelo se parece a mis facturas? (tabla de contraste, mes a mes)
 
 Los números que salen hoy, con datos reales del contador y del inversor (año 2026):
@@ -34,6 +35,7 @@ Cuatro cosas que salen de ahí y no son obvias:
 2. **El término de potencia es más de la mitad de la factura** (648 € de 1.072 €) y no cambia con placas ni batería.
 3. **Cambiarse a discriminación horaria cuesta dinero** en esta casa: la calefacción cae justo en punta (10-14 h y 18-22 h). Son ~349 €/año más.
 4. **Gastar menos sí se nota**: un 10 % menos de consumo son ~90 €/año, y mover el agua caliente y la depuradora al mediodía, ~48 €/año.
+5. **Su tarifa plana gana a todo lo demás**: con sus curvas reales, el PVPC de 2026 saldría ~284 €/año más caro y una 2.0TD de ejemplo, ~349 € más. La razón es que paga el excedente a 0,06 €/kWh fijos y las horas caras del PVPC coinciden con la calefacción.
 
 ## Cómo se usa
 
@@ -41,6 +43,7 @@ Cuatro cosas que salen de ahí y no son obvias:
 python3 -m casa_sim resumen     # indicadores del año base
 python3 -m casa_sim validar     # el modelo sintético contra lo medido
 python3 -m casa_sim palancas    # qué se puede hacer y cuánto ahorra
+python3 -m casa_sim precios     # descarga el PVPC real del año (Red Eléctrica, sin clave)
 python3 -m casa_sim demo        # regenera docs/datos.js (lo que lee la web)
 python3 -m unittest discover -s tests
 ```
