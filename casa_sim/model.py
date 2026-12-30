@@ -1,3 +1,4 @@
+import datetime
 """El gemelo: junta demanda, producción, batería y tarifa en un año horario."""
 
 from functools import lru_cache
@@ -241,6 +242,22 @@ def _paridad():
     return salida
 
 
+def _indice_del_dia(marca):
+    """Día del año (0-364) de la fecha de descarga, si cae en el año del modelo.
+
+    Ese día aún no ha cerrado: la web lo marca como día en curso y no lo cuenta.
+    """
+    if not marca:
+        return None
+    try:
+        fecha = datetime.date.fromisoformat(str(marca)[:10])
+    except ValueError:
+        return None
+    if fecha.year != params.ANIO_BASE:
+        return None
+    return (fecha - datetime.date(params.ANIO_BASE, 1, 1)).days
+
+
 def datos_demo():
     """Todo lo que necesita la web: series horarias, tarifas y supuestos."""
     datos_reales = _reales()
@@ -250,12 +267,14 @@ def datos_demo():
         prod = list(datos_reales["pv_w"])
         kwp_ref = float(datos_reales["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
         medidos = [1 if f["real"] else 0 for f in datos_reales["diario"]]
+        hoy = _indice_del_dia(datos_reales["meta"].get("descargado", ""))
     else:
         demanda = list(_demanda_sintetica(False, 1.0))
         demanda_flex = list(_demanda_sintetica(True, 1.0))
         prod = list(_produccion_sintetica(params.POTENCIA_PICO_KWP))
         kwp_ref = params.POTENCIA_PICO_KWP
         medidos = [0] * 365
+        hoy = None
     return {
         "meta": {
             "lugar": params.LUGAR,
@@ -267,6 +286,7 @@ def datos_demo():
             "mudanza": params.FECHA_MUDANZA,
         },
         "medidos": medidos,
+        "hoy": hoy,
         "consumo_w": [int(round(v)) for v in demanda],
         "consumo_flex_w": [int(round(v)) for v in demanda_flex],
         "pv_w_por_kwp": [round(v / kwp_ref, 1) for v in prod],
