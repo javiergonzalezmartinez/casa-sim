@@ -37,7 +37,7 @@ Cinco cosas que salen de ahí y no son obvias:
 2. **El término de potencia es más de la mitad de la factura** (648 € de 1.147 €). No cambia con placas ni batería, pero sí bajando potencia: de 10 a 8 kW son 130 €/año, si el maxímetro de invierno lo permite.
 3. **Cambiarse a discriminación horaria cuesta dinero** en esta casa: ~270 €/año más, porque se pierde la batería virtual y la calefacción cae en punta (10-14 h y 18-22 h).
 4. **Gastar menos sí se nota**: un 10 % menos de consumo son ~134 €/año, y calentar el agua a mediodía, ~40 €/año.
-5. **La tarifa plana gana a todo lo demás**: con sus curvas, el PVPC de 2026 saldría ~390 €/año más caro. Paga el excedente a precio de mercado, que a mediodía es bajo, y sus horas caras coinciden con la calefacción.
+5. **La tarifa plana gana a todo lo demás**: con sus curvas, el PVPC de 2026 saldría ~574 €/año más caro. Paga el excedente a precio de mercado, que a mediodía es bajo, y sus horas caras coinciden con la calefacción.
 
 ## Cómo se usa
 
@@ -68,7 +68,7 @@ La web no necesita servidor: abre `docs/index.html` en el navegador y funciona.
 
 - El **reparto dentro del día**: los totales diarios son medidos, la forma horaria sale de un modelo físico (grados-día, COP de la aerotermia, posición del sol en Talavera en hora de reloj). Es la siguiente cosa que se afina, con datos horarios de SolarEdge.
 - Los días sin dato (25 de 365) llevan la media de los días medidos más cercanos.
-- Lo que paga el PVPC por el excedente, estimado a partir del propio PVPC hasta que se descargue el mercado diario.
+- Lo que paga el PVPC por el excedente: el precio real del mercado diario de Red Eléctrica, hora a hora (serie 600).
 - Precio de la batería y de ampliar placas, y lo que gasta el coche (18 kWh cada 100 km).
 
 Para actualizar los datos: `python3 herramientas/sincronizar.py` y después `python3 -m casa_sim demo`. Los detalles están en `datos/LEEME.md`.
