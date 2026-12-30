@@ -158,6 +158,8 @@
   function pintarTotal() {
     var delta = r.total - base.total;
     id('total-cifra').textContent = id('fija-total').textContent = eur(r.total);
+    var etiqueta = document.getElementById('etiqueta-total');
+    if (etiqueta) etiqueta.textContent = estado.impuestos ? 'de luz al año, con impuestos' : 'de luz al año, sin impuestos';
     id('total-cambio').textContent = cambioTexto(delta) ? cambioTexto(delta) + '.' : 'Es la casa de hoy: ' + eur(r.total / 12) + ' al mes de media.';
     id('fija-cambio').textContent = cambioTexto(delta) || 'la casa de hoy';
     var energia = Math.max(0, r.compraEur - r.descuento), bruto = Math.max(1, r.compraEur + r.potencia + r.impuestos);
