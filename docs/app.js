@@ -50,12 +50,12 @@
   });
 
   var PRESETS = [
-    { texto: 'Tu casa hoy', cfg: { pv: 10, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false } },
+    { texto: 'Tu casa hoy', cfg: { pv: D.meta.potencia_pico_kwp, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false } },
     { texto: 'Batería de 10 kWh', cfg: { bateria: 10 } },
-    { texto: '2 kWp más de placas', cfg: { pv: 12 } },
+    { texto: '2 kWp más de placas', cfg: { pv: D.meta.potencia_pico_kwp + 2 } },
     { texto: 'Discriminación horaria', cfg: { tarifa: 'tou' } },
     { texto: 'ACS y depuradora al mediodía', cfg: { flexible: true } },
-    { texto: 'Todo a la vez', cfg: { pv: 12, bateria: 10, flexible: true } }
+    { texto: 'Todo a la vez', cfg: { pv: D.meta.potencia_pico_kwp + 2, bateria: 10, flexible: true } }
   ];
   var contPresets = document.getElementById('presets');
   PRESETS.forEach(function (p) {
@@ -63,7 +63,7 @@
     b.type = 'button'; b.textContent = p.texto;
     b.addEventListener('click', function () {
       if (p.texto === 'Tu casa hoy') {
-        estado = { pv: 10, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, termino: 54, precio: null };
+        estado = { pv: D.meta.potencia_pico_kwp, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, termino: 54, precio: null };
       } else {
         Object.keys(p.cfg).forEach(function (k) { estado[k] = p.cfg[k]; });
       }
@@ -213,13 +213,32 @@
         : 'Sin batería física. La virtual de Naturgy ya acumula el excedente en euros.');
   }
 
+  function pintarPeriodos() {
+    var cont = document.getElementById('tarjeta-periodos');
+    var p = D.periodos;
+    if (!p) { cont.style.display = 'none'; return; }
+    cont.innerHTML =
+      '<h2>Qué es vuestro y qué es del dueño anterior</h2>' +
+      '<p class="sub">La casa es vuestra desde el <strong>1 de julio de 2026</strong>. De ahí en adelante los datos son vuestros; lo anterior es el histórico de la instalación y sirve sólo de referencia.</p>' +
+      '<div class="kpis" style="margin:0">' +
+      tarjetaKpi('Desde el 1 de julio (vuestro)', kwh(p.nuestro.consumo_kwh),
+        p.nuestro.dias + ' días medidos · ' + kwh(p.nuestro.produccion_kwh) + ' producidos') +
+      tarjetaKpi('Antes del 1 de julio (dueño anterior)', kwh(p.anterior.consumo_kwh),
+        p.anterior.dias + ' días medidos · sólo referencia histórica') +
+      '</div>' +
+      '<p class="sub" style="margin:12px 0 0">Las cuentas de arriba son del año 2026 completo, así que mezclan vuestros meses con los del anterior dueño. Los meses de después de la mudanza son los que valen para decidir.</p>';
+  }
+
   function pintarKpis(r) {
     var cont = document.getElementById('kpis');
     cont.innerHTML =
-      tarjetaKpi('Consumo de la casa', kwh(r.consumoKwh), 'al año, sintético calibrado') +
+      tarjetaKpi('Consumo de la casa', kwh(r.consumoKwh), D.meta.fuente === 'real'
+        ? 'año 2026 medido por el contador (' + D.meta.dias_reales + ' días con dato)'
+        : 'al año, sintético calibrado') +
       tarjetaKpi('Producción de las placas', kwh(r.prodKwh), num(estado.pv, 1) + ' kWp en ' + D.meta.lugar) +
       tarjetaKpi('Autoconsumo', num(r.cobertura, 0) + ' %', kwh(r.autoconsumoKwh) + ' de lo que gastas; el resto de las placas, a la red') +
-      tarjetaKpi('Saldo virtual sin usar', eur(r.saldo), r.saldo > 0 ? 'euros que se pierden si cambias de tarifa' : 'todo el excedente se aprovecha');
+      tarjetaKpi('Vertido a la red', kwh(r.vertidoKwh), eur(r.vertidoKwh * 0.06) + ' de excedente a 0,06 €/kWh' +
+        (r.saldo > 0 ? ' · ' + eur(r.saldo) + ' sin usar' : ''));
   }
 
   function tarjetaKpi(etiqueta, valor, detalle) {
@@ -373,9 +392,15 @@
 
   // --- Arranque -----------------------------------------------------------
   document.getElementById('subtitulo').textContent =
-    D.meta.lugar + ' · ' + num(D.meta.potencia_pico_kwp, 0) + ' kWp de placas · aerotermia · tarifa Naturgy "Por Uso" · año ' + D.meta.anio;
+    D.meta.lugar + ' · ' + num(D.meta.potencia_pico_kwp, 1) + ' kWp de placas · aerotermia · tarifa Naturgy "Por Uso" · año ' + D.meta.anio;
 
+  if (D.meta.fuente === 'real') {
+    document.getElementById('aviso-datos').innerHTML =
+      'Consumo y producción <strong>medidos</strong> por SolarEdge (' + D.meta.dias_reales +
+      ' días de 2026). El reparto dentro del día es modelado. <a href="OVERVIEW.md">Cómo funciona el modelo</a>';
+  }
   sincronizarControles();
+  pintarPeriodos();
   pintar();
   pintarPalancas();
   pintarValidacion();
