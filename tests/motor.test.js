@@ -16,7 +16,7 @@ vm.runInContext(fs.readFileSync(path.join(docs, 'motor.js'), 'utf8'), contexto);
 const D = contexto.window.DATOS;
 const M = contexto.window.MotorCasa;
 const cfg = (cambios) => Object.assign(
-  { pv: 10, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, termino: 54, precio: null },
+  { pv: D.meta.potencia_pico_kwp, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, termino: 54, precio: null },
   cambios);
 
 const base = M.simular(D, cfg({}));
@@ -30,7 +30,7 @@ assert.ok(Math.abs(base.consumoKwh - D.kpis_base.consumo_kwh) < 1,
   `consumo ${base.consumoKwh} != ${D.kpis_base.consumo_kwh}`);
 
 // 3. Más placas no suben la factura.
-const masPlacas = M.simular(D, cfg({ pv: 14 }));
+const masPlacas = M.simular(D, cfg({ pv: D.meta.potencia_pico_kwp + 4 }));
 assert.ok(masPlacas.total <= base.total + 0.01);
 
 // 4. La discriminación horaria sale más cara en esta casa.

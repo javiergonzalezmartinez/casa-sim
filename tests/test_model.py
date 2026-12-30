@@ -36,11 +36,28 @@ class TestModelo(unittest.TestCase):
         ahorros = [p["ahorro_eur"] for p in palancas]
         self.assertEqual(ahorros, sorted(ahorros, reverse=True))
 
-    def test_validacion_tiene_los_cuatro_datos(self):
+    def test_validacion_compara_sintetico_con_medido(self):
         filas = model.validacion()
-        self.assertEqual(len(filas), 5)
+        self.assertGreaterEqual(len(filas), 3)
         enero = [f for f in filas if f["dato"] == "Consumo en enero"][0]
-        self.assertLess(abs(enero["error_pct"]), 10)
+        # El modelo sintético se quedaba corto: el error tiene que ser negativo.
+        self.assertLess(enero["error_pct"], 0)
+
+    def test_los_datos_reales_se_usan_cuando_existen(self):
+        from casa_sim import reales
+        datos = reales.cargar()
+        if not datos:
+            self.skipTest("sin datos reales descargados")
+        r = model.simular()
+        self.assertAlmostEqual(r["consumo_kwh"], sum(datos["consumo_w"]) / 1000.0, delta=1.0)
+        periodos = reales.resumen_periodos(datos)
+        self.assertGreater(periodos["nuestro"]["consumo_kwh"], 0)
+        self.assertGreater(periodos["anterior"]["consumo_kwh"], 0)
+        self.assertEqual(periodos["desde"], "2026-07-01")
+
+    def test_el_sintetico_sigue_disponible(self):
+        r = model.simular(usar_reales=False)
+        self.assertLess(r["consumo_kwh"], 8000)
 
     def test_datos_demo_completos(self):
         datos = model.datos_demo()

@@ -29,8 +29,9 @@ class TestSolar(unittest.TestCase):
         self.assertGreater(mensual[6], mensual[11] * 2)
 
     def test_escala_con_la_potencia(self):
+        simple = solar.produccion_horaria_w(kwp=10.0)
         doble = solar.produccion_horaria_w(kwp=20.0)
-        self.assertAlmostEqual(sum(doble) / sum(self.perfil), 2.0, places=2)
+        self.assertAlmostEqual(sum(doble) / sum(simple), 2.0, places=2)
 
 
 if __name__ == "__main__":
