@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from . import demo, model, solaredge, solaredge_api
+from . import demo, model, precios, solaredge, solaredge_api
 
 
 def _resumen():
@@ -43,6 +43,8 @@ def main(argv=None):
     p_demo.add_argument("--docs", default="docs")
     p_imp = sub.add_parser("importar", help="lee un CSV de SolarEdge y resume")
     p_imp.add_argument("csv")
+    p_pr = sub.add_parser("precios", help="descarga el PVPC real de Red Electrica")
+    p_pr.add_argument("--anio", type=int, default=2026)
     p_se = sub.add_parser("solaredge", help="descarga la producción real (API v2)")
     p_se.add_argument("--sitios", action="store_true", help="lista las instalaciones")
     p_se.add_argument("--site-id")
@@ -55,6 +57,12 @@ def main(argv=None):
         _palancas()
     elif args.orden == "demo":
         print("escrito", demo.construir(args.docs))
+    elif args.orden == "precios":
+        ruta = precios.descargar_anio(args.anio)
+        serie = precios.serie_horaria(args.anio)
+        valores = [v for v in serie if v]
+        print("escrito %s · %d horas · media %.4f EUR/kWh" %
+              (ruta, len(valores), sum(valores) / max(1, len(valores))))
     elif args.orden == "solaredge":
         if args.sitios:
             for sitio in solaredge_api.sitios():
