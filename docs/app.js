@@ -81,7 +81,11 @@
     panel.flexible.checked = estado.flexible;
     panel.termino.value = estado.termino;
     var t = D.tarifas[estado.tarifa];
-    if (t.precios_horarios) {
+    if (t.precios_serie) {
+      panel.precio.disabled = true;
+      document.getElementById('precio-out').textContent = 'por horas';
+      document.getElementById('pista-precio').textContent = 'PVPC real de 2026: media ' + num(t.precio_medio, 4) + ' €/kWh, con cada hora a su precio.';
+    } else if (t.precios_horarios) {
       panel.precio.disabled = true;
       panel.precio.value = 0.18;
       document.getElementById('precio-out').textContent = 'por horas';
@@ -200,6 +204,7 @@
     ultimo = r;
     pintarKpis(r);
     pintarFactura(r);
+    pintarComparador();
     document.getElementById('grafico-meses').innerHTML = graficoMeses(r) +
       '<div class="leyenda" style="margin-top:10px">' +
       '<span><i style="background:#0f766e"></i>Autoconsumo</span>' +
@@ -281,6 +286,29 @@
       '<span><i style="background:#b91c1c"></i>Compra de la red</span>' +
       (estado.bateria > 0 ? '<span><i style="background:#0f766e"></i>Carga de la batería</span>' : '') +
       '</div>';
+  }
+
+  function pintarComparador() {
+    var filas = Object.keys(D.tarifas).map(function (id) {
+      var cfg = {};
+      Object.keys(estado).forEach(function (k) { cfg[k] = estado[k]; });
+      cfg.tarifa = id;
+      cfg.precio = null;
+      var r = simular(cfg);
+      return { id: id, nombre: D.tarifas[id].nombre, total: r.total, energia: r.energia, actual: id === estado.tarifa };
+    });
+    filas.sort(function (a, b) { return a.total - b.total; });
+    var mejor = filas[0].total;
+    var html = filas.map(function (f) {
+      var diff = f.total - mejor;
+      return '<tr' + (f.actual ? ' style="background:#f8fafc;font-weight:600"' : '') + '>' +
+        '<td>' + f.nombre + (f.actual ? ' <span class="etiqueta-tipo factura">la tuya</span>' : '') + '</td>' +
+        '<td class="num">' + eur(f.total) + '</td>' +
+        '<td class="num">' + (diff < 1 ? 'la más barata' : '+' + eur(diff)) + '</td></tr>';
+    }).join('');
+    document.getElementById('comparador').innerHTML =
+      '<table><thead><tr><th>Tarifa</th><th class="num">Al año</th><th class="num">Diferencia</th></tr></thead><tbody>' + html + '</tbody></table>' +
+      '<p class="sub" style="margin:12px 0 0">PVPC con los precios reales hora a hora de 2026 (Red Eléctrica). La comparación es sólo de energía y potencia: no incluye impuestos ni otros cargos de la factura.</p>';
   }
 
   function pintarPalancas() {
@@ -403,6 +431,7 @@
   pintarPeriodos();
   pintar();
   pintarPalancas();
+  pintarComparador();
   pintarValidacion();
   pintarFuentes();
   pintarMetodo();

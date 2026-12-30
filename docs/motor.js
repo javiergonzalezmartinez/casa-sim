@@ -23,6 +23,10 @@
 
   function precioHora(tarifas, tarifaId, i, precioFijo) {
     var t = tarifas[tarifaId];
+    if (t.precios_serie) {
+      var v = t.precios_serie[i];
+      return (v === null || v === undefined) ? (t.precio_medio || 0.15) : v;
+    }
     if (!t.precios_horarios) return precioFijo;
     var h = i % 24, finde = DOW[i] >= 5;
     if (finde || h < 8) return t.precios_horarios.valle;
@@ -83,7 +87,14 @@
         consMes += (cfg.flexible ? datos.consumo_flex_w[j] : datos.consumo_w[j]) * cfg.escala / 1000;
         coste += compra[j] / 1000 * precioHora(datos.tarifas, cfg.tarifa, j, precioFijo);
       }
-      var valorExc = vk * exc;
+      var valorExc = 0;
+      if (t.excedente_horario) {
+        for (var k = idx; k < idx + horas; k++) {
+          valorExc += vertido[k] / 1000 * precioHora(datos.tarifas, cfg.tarifa, k, precioFijo);
+        }
+      } else {
+        valorExc = vk * exc;
+      }
       var netoMes = coste - valorExc;
       var pagado;
       if (t.bateria_virtual) {

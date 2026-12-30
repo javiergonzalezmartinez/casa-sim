@@ -69,9 +69,19 @@ El pico sale bajo porque el modelo promedia cada hora y la captura del inversor 
 - No incluye coche eléctrico. Si llega, es una carga nueva de 2.500-3.500 kWh/año y cambia el resultado de la batería.
 - El saldo de la batería virtual se modela como euros que se arrastran sin caducidad; en la factura real conviene comprobar topes y condiciones.
 
-## 8. Lo siguiente
+## 8. Comparador de tarifas
+
+Además de la tarifa plana de Naturgy, el modelo calcula qué pasaría con:
+
+- **PVPC 2.0TD** con los precios reales de 2026 hora a hora, descargados de la API pública de Red Eléctrica (`apidatos.ree.es`, sin clave ni registro, 8.759 horas). El excedente se paga a precio de mercado hora a hora, como en la compensación simplificada, no a 0,06 fijos.
+- **Discriminación horaria de ejemplo** (2.0TD con precios fijos de septiembre de 2026), como referencia.
+
+Resultado con sus curvas: Naturgy 1.072 €/año, PVPC 1.356 € y 2.0TD 1.421 €. La comparación es de energía y término de potencia; no incluye impuestos ni el alquiler del contador, que son parecidos en las tres.
+
+## 9. Lo siguiente
 
 1. Bajar días horarios de muestra (primavera, verano, otoño, invierno) y afinar la forma del día, que ahora es modelada.
 2. Completar los 24 días sin dato y traer el histórico desde 2020 como referencia.
+3. Comparar también con ofertas indexadas del mercado libre, si aparece una serie pública fiable.
 3. Añadir el coche eléctrico como carga configurable.
 4. Comparar el término de potencia con la potencia realmente demandada, cuando haya un invierno de datos.
