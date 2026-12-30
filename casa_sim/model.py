@@ -12,6 +12,9 @@ CONFIG_POR_DEFECTO = {
     "carga_flexible": False,
     "escala_consumo": 1.0,
     "potencia_kw": params.POTENCIA_CONTRATADA_KW,
+    "coche_km": 0.0,
+    "coche_carga": "noche",
+    "impuestos": False,
 }
 
 
@@ -99,7 +102,8 @@ def simular(**cambios):
     cfg = _config(**cambios)
     consumo_base, produccion_base, kwp_ref = _series(cfg)
     escala = float(cfg["escala_consumo"])
-    demanda = [v * escala for v in consumo_base]
+    coche = profiles.coche_diario_w(float(cfg["coche_km"]), cfg["coche_carga"])
+    demanda = [v * escala + coche[i % 24] for i, v in enumerate(consumo_base)]
     factor_pv = float(cfg["pv_kwp"]) / kwp_ref if kwp_ref else 1.0
     produccion = [v * factor_pv for v in produccion_base]
 
@@ -125,6 +129,7 @@ def simular(**cambios):
     factura = tariffs.factura_anual(
         compra, vertido, tarifa,
         termino_potencia_eur_mes=float(cfg["potencia_kw"]) * params.TERMINO_POTENCIA_EUR_KW_MES)
+    total = factura["total_eur"] * (params.FACTOR_IMPUESTOS if cfg["impuestos"] else 1.0)
 
     return {
         "config": cfg,
@@ -139,57 +144,12 @@ def simular(**cambios):
         "bateria_ciclos": battery.ciclos_equivalentes(descargada, float(cfg["bateria_kwh"])),
         "bateria_descargada_kwh": round(descargada, 1),
         "factura": factura,
-        "coste_total_eur": factura["total_eur"],
+        "coste_total_eur": round(total, 2),
     }
 
 
 def validacion():
-    """El modelo sintético contra lo que mide el contador y el inversor."""
-    datos = _reales()
-    if datos:
-        sintetico = simular(usar_reales=False)
-        sintetico_mes = profiles.consumo_mensual_kwh(list(_demanda_sintetica(False, 1.0)))
-        meses = {m["mes"]: m for m in reales.mensual(datos)}
-        filas = []
-        for indice, clave, etiqueta in ((0, "2026-01", "Consumo en enero"),
-                                        (6, "2026-07", "Consumo en julio"),
-                                        (11, "2026-12", "Consumo en diciembre")):
-            medido = meses.get(clave)
-            if not medido:
-                continue
-            filas.append({"dato": etiqueta, "modelo": round(sintetico_mes[indice], 0),
-                          "real": round(medido["consumo"], 0), "unidad": "kWh",
-                          "fuente": "Contador SolarEdge, %s" % clave,
-                          "error_pct": None})
-        medido_anual = sum(m["consumo"] for m in meses.values())
-        filas.append({"dato": "Consumo del año", "modelo": sintetico["consumo_kwh"],
-                      "real": round(medido_anual, 0), "unidad": "kWh",
-                      "fuente": "Contador SolarEdge", "error_pct": None})
-        medido_pv = sum(m["produccion"] for m in meses.values())
-        filas.append({"dato": "Producción del año", "modelo": sintetico["produccion_kwh"],
-                      "real": round(medido_pv, 0), "unidad": "kWh",
-                      "fuente": "Inversor SolarEdge", "error_pct": None})
-        return _con_error(filas)
-    sintetico = simular(usar_reales=False)
-    mensual = profiles.consumo_mensual_kwh(_demanda_sintetica(False, 1.0))
-    julio = sintetico["factura"]["por_mes"][6]
-    filas = [
-        {"dato": "Consumo en enero", "modelo": round(mensual[0], 0), "real": 1250.0,
-         "unidad": "kWh", "fuente": "Facturas Naturgy, invierno"},
-        {"dato": "Consumo en julio", "modelo": round(mensual[6], 0), "real": 220.0,
-         "unidad": "kWh", "fuente": "Facturas Naturgy, verano"},
-        {"dato": "Vertido en julio", "modelo": round(julio["vertido_kwh"], 0), "real": 1000.0,
-         "unidad": "kWh", "fuente": "Portal SolarEdge"},
-        {"dato": "Producción anual", "modelo": round(sintetico["produccion_kwh"], 0), "real": None,
-         "unidad": "kWh", "fuente": "Pendiente de los datos de SolarEdge"},
-        {"dato": "Pico de demanda", "modelo": sintetico["pico_kw"], "real": 5.4,
-         "unidad": "kW", "fuente": "Captura del inversor, 12/09/2026"},
-    ]
-    return _con_error(filas)
-
-
-def validacion_reparto():
-    """Lo único que contrasta el reparto por horas: lo que cruza el contador.
+    """Contrasta el reparto por horas con lo que cruza el contador.
 
     Los totales diarios son medidos, así que compararlos consigo mismos no dice
     nada. Cuánto se compra y cuánto se vierte sí depende de a qué hora se gasta.
@@ -257,6 +217,8 @@ _CASOS_PARIDAD = [
     {"tarifa": "tou", "bateria_kwh": 10.0, "carga_flexible": True},
     {"carga_flexible": True, "escala_consumo": 0.8},
     {"potencia_kw": 8.0, "pv_kwp": 0.0},
+    {"coche_km": 15000.0, "coche_carga": "sol"},
+    {"coche_km": 20000.0, "coche_carga": "llegada", "bateria_kwh": 10.0, "impuestos": True},
 ]
 
 
@@ -271,7 +233,8 @@ def _paridad():
         salida.append({
             "cfg": {"pv": cfg["pv_kwp"], "bateria": cfg["bateria_kwh"], "tarifa": cfg["tarifa"],
                     "escala": cfg["escala_consumo"], "flexible": cfg["carga_flexible"],
-                    "termino": r["factura"]["termino_potencia_eur"] / 12.0, "precio": None},
+                    "potencia": cfg["potencia_kw"], "precio": None, "excedente": None,
+                    "coche": cfg["coche_km"], "carga": cfg["coche_carga"], "impuestos": cfg["impuestos"]},
             "total_eur": r["coste_total_eur"], "compra_kwh": r["compra_kwh"],
             "vertido_kwh": r["vertido_kwh"], "descargada_kwh": r["bateria_descargada_kwh"],
         })
@@ -279,33 +242,31 @@ def _paridad():
 
 
 def datos_demo():
-    """Todo lo que necesita la web: series horarias, tarifas y resultados."""
-    base = simular()
+    """Todo lo que necesita la web: series horarias, tarifas y supuestos."""
     datos_reales = _reales()
     if datos_reales:
         demanda = list(datos_reales["consumo_w"])
-        demanda_flex = reales.flexibilizar(list(demanda))
+        demanda_flex = reales.flexibilizar(demanda)
         prod = list(datos_reales["pv_w"])
         kwp_ref = float(datos_reales["meta"].get("kwp_real", params.POTENCIA_PICO_KWP))
-        fuente = "real"
+        medidos = [1 if f["real"] else 0 for f in datos_reales["diario"]]
     else:
         demanda = list(_demanda_sintetica(False, 1.0))
         demanda_flex = list(_demanda_sintetica(True, 1.0))
         prod = list(_produccion_sintetica(params.POTENCIA_PICO_KWP))
         kwp_ref = params.POTENCIA_PICO_KWP
-        fuente = "sintetico"
+        medidos = [0] * 365
     return {
         "meta": {
             "lugar": params.LUGAR,
+            "latitud": params.LATITUD,
+            "longitud": params.LONGITUD,
             "anio": params.ANIO_BASE,
-            "generado": "modelo Python, sin dependencias",
-            "potencia_pico_kwp": kwp_ref,
-            "fuente": fuente,
-            "dias_reales": reales.dias_reales(datos_reales),
+            "kwp": kwp_ref,
+            "paneles": params.PANELES,
             "mudanza": params.FECHA_MUDANZA,
         },
-        "periodos": reales.resumen_periodos(datos_reales),
-        "mensual_real": reales.mensual(datos_reales),
+        "medidos": medidos,
         "consumo_w": [int(round(v)) for v in demanda],
         "consumo_flex_w": [int(round(v)) for v in demanda_flex],
         "pv_w_por_kwp": [round(v / kwp_ref, 1) for v in prod],
@@ -313,27 +274,17 @@ def datos_demo():
             t["id"]: t for t in (params.TARIFA_NATURGY, params.TARIFA_TOU, tarifa_pvpc()) if t
         },
         "festivos": sorted(sum(params.DIAS_MES[:m - 1]) + d - 1 for m, d in params.FESTIVOS_VALLE),
-        "potencia": {
-            "contratada_kw": params.POTENCIA_CONTRATADA_KW,
-            "eur_kw_mes": params.TERMINO_POTENCIA_EUR_KW_MES,
+        "supuestos": {
+            "potencia_kw": params.POTENCIA_CONTRATADA_KW,
+            "potencia_eur_kw_mes": params.TERMINO_POTENCIA_EUR_KW_MES,
+            "factor_impuestos": params.FACTOR_IMPUESTOS,
+            "bateria_eur_kwh": params.BATERIA_PRECIO_EUR_KWH,
+            "placas_eur_kwp": params.AMPLIACION_PV_EUR_KWP,
+            "coche_kwh_100km": params.COCHE_KWH_100KM,
+            "coche_carga": params.COCHE_CARGA,
         },
         "validacion": validacion(),
-        "validacion_reparto": validacion_reparto(),
         "paridad": _paridad(),
-        "palancas": palancas(),
-        "kpis_base": {
-            "consumo_kwh": base["consumo_kwh"],
-            "produccion_kwh": base["produccion_kwh"],
-            "autoconsumo_kwh": base["autoconsumo_kwh"],
-            "vertido_kwh": base["vertido_kwh"],
-            "compra_kwh": base["compra_kwh"],
-            "cobertura_pct": base["cobertura_pct"],
-            "compra_eur": base["factura"]["compra_eur"],
-            "descuento_eur": base["factura"]["descuento_eur"],
-            "coste_energia_eur": base["factura"]["energia_eur"],
-            "coste_total_eur": base["coste_total_eur"],
-            "saldo_final_eur": base["factura"]["saldo_final_eur"],
-        },
         "fuentes": [{"concepto": c, "valor": v, "tipo": t, "fuente": f}
                     for c, v, t, f in params.FUENTES],
     }

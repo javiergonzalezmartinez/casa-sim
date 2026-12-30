@@ -2,57 +2,23 @@
    Se ejecuta con `node tests/motor.test.js`. */
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const assert = require('assert');
 
 const docs = path.join(__dirname, '..', 'docs');
-const contexto = { console, module: { exports: {} } };
-contexto.window = contexto;
-contexto.globalThis = contexto;
-vm.createContext(contexto);
-vm.runInContext(fs.readFileSync(path.join(docs, 'datos.js'), 'utf8'), contexto);
-vm.runInContext(fs.readFileSync(path.join(docs, 'motor.js'), 'utf8'), contexto);
+global.window = global;
+for (const archivo of ['datos.js', 'motor.js']) (0, eval)(fs.readFileSync(path.join(docs, archivo), 'utf8'));
 
-const D = contexto.window.DATOS;
-const M = contexto.window.MotorCasa;
-const cfg = (cambios) => Object.assign(
-  { pv: D.meta.potencia_pico_kwp, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, termino: 54, precio: null },
-  cambios);
+const D = global.DATOS;
+const M = global.MotorCasa;
+const HOY = {
+  pv: D.meta.kwp, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, potencia: 10,
+  precio: null, excedente: null, coche: 0, carga: 'noche', impuestos: false,
+};
+const cfg = (cambios) => Object.assign({}, HOY, cambios);
+const base = M.simular(D, HOY);
 
-const base = M.simular(D, cfg({}));
-
-// 1. La factura base del navegador coincide con la que calculó Python.
-assert.ok(Math.abs(base.total - D.kpis_base.coste_total_eur) < 0.5,
-  `base ${base.total} != python ${D.kpis_base.coste_total_eur}`);
-
-// 2. Los kWh también.
-assert.ok(Math.abs(base.consumoKwh - D.kpis_base.consumo_kwh) < 1,
-  `consumo ${base.consumoKwh} != ${D.kpis_base.consumo_kwh}`);
-
-// 3. Más placas no suben la factura.
-const masPlacas = M.simular(D, cfg({ pv: D.meta.potencia_pico_kwp + 4 }));
-assert.ok(masPlacas.total <= base.total + 0.01);
-
-// 4. La discriminación horaria sale más cara en esta casa.
-const tou = M.simular(D, cfg({ tarifa: 'tou' }));
-assert.ok(tou.total > base.total);
-
-// 5. La batería no rompe los balances y no inventa energía.
-const conBateria = M.simular(D, cfg({ bateria: 10 }));
-assert.ok(conBateria.compraKwh <= base.compraKwh + 1);
-assert.ok(conBateria.descargadaKwh > 1000, `la batería sólo devuelve ${conBateria.descargadaKwh} kWh`);
-assert.ok(conBateria.total >= 0);
-
-// 6. La carga flexible no cambia el consumo, sólo cuándo se usa.
-const flex = M.simular(D, cfg({ flexible: true }));
-assert.ok(Math.abs(flex.consumoKwh - base.consumoKwh) < 1);
-
-// 7. Sin placas la factura sube.
-const sinPlacas = M.simular(D, cfg({ pv: 0 }));
-assert.ok(sinPlacas.total > base.total);
-
-// 8. Todos los casos que trae datos.js dan lo mismo en los dos motores.
-assert.ok(D.paridad.length >= 7);
+// 1. Todos los casos que trae datos.js dan lo mismo en los dos motores.
+assert.ok(D.paridad.length >= 9);
 for (const caso of D.paridad) {
   const r = M.simular(D, caso.cfg);
   const donde = JSON.stringify(caso.cfg);
@@ -62,19 +28,43 @@ for (const caso of D.paridad) {
   assert.ok(Math.abs(r.descargadaKwh - caso.descargada_kwh) < 0.5, `${donde}: batería ${r.descargadaKwh}`);
 }
 
-// 9. Una tarifa con serie horaria (PVPC): compra a su precio, vertido al de
-//    mercado, y una hora sin precio cae en la media.
-const pvpc = {
-  id: 'pvpc', precio_kwh: null, precios_horarios: null, bateria_virtual: false,
-  precio_medio: 0.15, precios_serie: Array(8760).fill(0.2), excedente_eur_kwh: 0.05,
-  excedente_serie: Array(8760).fill(0),
-};
-pvpc.precios_serie[0] = null;
-const D2 = Object.assign({}, D, { tarifas: Object.assign({}, D.tarifas, { pvpc }) });
-const conPvpc = M.simular(D2, cfg({ tarifa: 'pvpc' }));
-assert.strictEqual(conPvpc.descuento, 0);
-assert.ok(Math.abs(conPvpc.compraEur - base.compraKwh * 0.2) < 0.2);
-assert.strictEqual(M.precioHora(D2, 'pvpc', 0, null), 0.15);
+// 2. En cada hora, lo que entra es igual a lo que sale (sin batería).
+for (let i = 0; i < 8760; i += 37) {
+  const s = base.serie;
+  assert.ok(Math.abs(s.pv[i] + s.compra[i] - s.casa[i] - s.coche[i] - s.vertido[i]) < 0.1);
+}
 
-console.log('motor OK · base ' + base.total.toFixed(2) + ' EUR · python ' +
-  D.kpis_base.coste_total_eur.toFixed(2) + ' EUR');
+// 3. Más placas no suben la factura; sin placas, sube.
+assert.ok(M.simular(D, cfg({ pv: D.meta.kwp + 4 })).total <= base.total + 0.01);
+assert.ok(M.simular(D, cfg({ pv: 0 })).total > base.total);
+
+// 4. La carga flexible no cambia el consumo, sólo cuándo se usa.
+assert.ok(Math.abs(M.simular(D, cfg({ flexible: true })).consumoKwh - base.consumoKwh) < 1);
+
+// 5. Una tarifa con serie horaria: compra a su precio, vertido al de mercado,
+//    y una hora sin precio cae en la media.
+const plana = {
+  id: 'x', precio_kwh: null, precios_horarios: null, bateria_virtual: false, precio_medio: 0.15,
+  precios_serie: Array(8760).fill(0.2), excedente_eur_kwh: 0.05, excedente_serie: Array(8760).fill(0),
+};
+plana.precios_serie[0] = null;
+const D2 = Object.assign({}, D, { tarifas: Object.assign({}, D.tarifas, { x: plana }) });
+const conPlana = M.simular(D2, cfg({ tarifa: 'x' }));
+assert.strictEqual(conPlana.descuento, 0);
+assert.ok(Math.abs(conPlana.compraEur - base.compraKwh * 0.2) < 0.2);
+assert.strictEqual(M.precioHora(D2, 'x', 0, null), 0.15);
+
+// 6. La mejor combinación no puede costar más que quedarse como hoy.
+const precios = { bateria: D.supuestos.bateria_eur_kwh, placas: D.supuestos.placas_eur_kwp };
+const mejor = M.mejorCombinacion(D, HOY, precios, 15);
+assert.ok(mejor.coste <= base.total * 15);
+assert.strictEqual(mejor.cfg.bateria, 0);
+// Con baterías regaladas, las pone.
+assert.ok(M.mejorCombinacion(D, HOY, { bateria: 0, placas: 1e6 }, 15).cfg.bateria >= 10);
+
+// 7. El sol culmina hacia las 13:20 en enero y las 14:25 en julio.
+const culmina = (dia) => { const o = M.ortoYOcaso(D.meta, dia); return (o.orto + o.ocaso) / 2; };
+assert.ok(Math.abs(culmina(14) - 13.5) < 0.15, culmina(14));
+assert.ok(Math.abs(culmina(195) - 14.4) < 0.15, culmina(195));
+
+console.log(`motor OK · hoy ${base.total.toFixed(2)} EUR`);

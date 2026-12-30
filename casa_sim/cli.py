@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from . import demo, model, precios, reales, solaredge, solaredge_api
+from . import demo, model, precios, reales
 
 
 def _resumen():
@@ -43,19 +43,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="casa_sim", description="Gemelo digital de la casa")
     sub = parser.add_subparsers(dest="orden")
     sub.add_parser("resumen", help="indicadores del año base")
-    sub.add_parser("validar", help="modelo contra los datos reales")
+    sub.add_parser("validar", help="el reparto por horas contra las facturas")
     sub.add_parser("palancas", help="qué se puede hacer y cuánto ahorra")
     sub.add_parser("reconstruir", help="rehace datos/reales.json desde los totales diarios")
     p_demo = sub.add_parser("demo", help="genera docs/datos.js")
     p_demo.add_argument("--docs", default="docs")
-    p_imp = sub.add_parser("importar", help="lee un CSV de SolarEdge y resume")
-    p_imp.add_argument("csv")
     p_pr = sub.add_parser("precios", help="descarga el PVPC real de Red Electrica")
     p_pr.add_argument("--anio", type=int, default=2026)
-    p_se = sub.add_parser("solaredge", help="descarga la producción real (API v2)")
-    p_se.add_argument("--sitios", action="store_true", help="lista las instalaciones")
-    p_se.add_argument("--site-id")
-    p_se.add_argument("--anio", type=int)
 
     args = parser.parse_args(argv)
     if args.orden == "validar":
@@ -76,20 +70,6 @@ def main(argv=None):
             print("escrito", ruta)
         valores = [v for v in precios.serie_horaria(args.anio) if v is not None]
         print("PVPC: %d horas · media %.4f EUR/kWh" % (len(valores), sum(valores) / len(valores)))
-    elif args.orden == "solaredge":
-        if args.sitios:
-            for sitio in solaredge_api.sitios():
-                print(sitio.get("id"), sitio.get("name"), sitio.get("peakPower"))
-        elif args.site_id and args.anio:
-            perfil = solaredge_api.perfil_horario(args.site_id, args.anio)
-            print("%.0f kWh en %d" % (sum(perfil) / 1000.0, args.anio))
-        else:
-            print("usa --sitios o --site-id con --anio")
-    elif args.orden == "importar":
-        with open(args.csv, encoding="utf-8") as f:
-            lecturas = solaredge.leer_csv(f.read())
-        perfil = solaredge.perfil_horario(lecturas)
-        print("%d lecturas, %.0f kWh en el año" % (len(lecturas), sum(perfil) / 1000.0))
     else:
         _resumen()
     return 0

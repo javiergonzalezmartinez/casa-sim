@@ -35,15 +35,6 @@ def es_valle_todo_el_dia(hora_del_ano):
     return dia_de_la_semana(hora_del_ano) >= 5 or hora_del_ano // 24 in _DIAS_FESTIVOS
 
 
-def _mes_del_dia(dia):
-    acumulado = 0
-    for mes, dias in enumerate(params.DIAS_MES):
-        if dia < acumulado + dias:
-            return mes
-        acumulado += dias
-    return 11
-
-
 def temperaturas_horarias():
     """Temperatura exterior hora a hora (grados)."""
     temps = []
@@ -57,13 +48,6 @@ def temperaturas_horarias():
                 ciclo = amplitud * math.cos(2.0 * math.pi * (hora - 15.0) / 24.0)
                 temps.append(media + desvio + ciclo)
     return temps
-
-
-def _reparto(dia, pesos, perfil_semana, perfil_finde):
-    finde = dia_de_la_semana(dia * 24) >= 5
-    perfil = perfil_finde if finde else perfil_semana
-    total = sum(perfil)
-    return [pesos[h] * perfil[h] / total for h in range(24)]
 
 
 def demanda_horaria_w(flexible=False, escala=1.0):
@@ -158,5 +142,10 @@ def consumo_mensual_kwh(demanda_w):
     return salida
 
 
-def pico_kw(demanda_w):
-    return round(max(demanda_w) / 1000.0, 2)
+def coche_diario_w(km_anuales, carga):
+    """Las 24 horas de un día de carga del coche eléctrico, en W.
+
+    Todos los días iguales: lo que se gasta en un día se repone ese día.
+    """
+    kwh = km_anuales / 365.0 * params.COCHE_KWH_100KM / 100.0
+    return [kwh * 1000.0 * peso for peso in params.COCHE_CARGA[carga]]

@@ -1,464 +1,486 @@
+/* Une el motor, la escena y los gráficos con los mandos de la página. */
 (function () {
   'use strict';
 
-  var D = window.DATOS;
-  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  var MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-    'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  var MES_MUDANZA = parseInt(D.meta.mudanza.slice(5, 7), 10) - 1;
-  var CLAVE_REAL = 'casa-sim-consumo-real';
-  var REPO = 'https://github.com/javiergonzalezmartinez/casa-sim';
-  var KWP = D.meta.potencia_pico_kwp;
+  var ORIGINAL = window.DATOS, M = window.MotorCasa, G = window.GraficosCasa, num = G.num;
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var SUP = ORIGINAL.supuestos, KWP = ORIGINAL.meta.kwp, PANELES = ORIGINAL.meta.paneles;
+  var MUDANZA = +ORIGINAL.meta.mudanza.slice(5, 7) - 1;
+  var ANIOS = 20;
+  var CLAVE = 'casa-sim-escenario', CLAVE_CSV = 'casa-sim-contador';
+  var CARGAS = { noche: 'De noche', sol: 'Con sol', llegada: 'Al llegar' };
+  var TARIFAS = { naturgy: 'Naturgy Por Uso, la vuestra', tou: 'Por horas, ejemplo 2.0TD', pvpc: 'PVPC, precio real de 2026' };
 
   function id(x) { return document.getElementById(x); }
-  function num(v, d) {
-    d = d || 0;
-    // Sin "always", el español no pone el punto en 1.147 y sí en 11.780.
-    return v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
-  }
   function eur(v, d) { return num(v, d) + '\u00a0€'; }
   function kwh(v) { return num(v) + '\u00a0kWh'; }
+  function kw(v) { return num(v, 1) + '\u00a0kW'; }
   function mayuscula(t) { return t[0].toUpperCase() + t.slice(1); }
-  function conSigno(v, texto) { return (v < 0 ? '−' : '+') + texto(Math.abs(v)); }
+  function acota(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function enlaza(lista) { return lista.length < 2 ? lista.join('') : lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1]; }
 
-  // --- Estado -------------------------------------------------------------
-  var HOY = { pv: KWP, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false,
-    potencia: D.potencia.contratada_kw, precio: null };
+  // --- Estado --------------------------------------------------------------
+  var HOY = { pv: KWP, bateria: 0, tarifa: 'naturgy', escala: 1, flexible: false, potencia: SUP.potencia_kw,
+    coche: 0, carga: 'noche', impuestos: false, precio: null, excedente: null };
+  var PRECIOS = { bateria: SUP.bateria_eur_kwh, placas: SUP.placas_eur_kwp, subida: 2 };
 
-  function copia(cambios) { return Object.assign({}, HOY, cambios); }
-  function simular(e) {
-    return window.MotorCasa.simular(D, Object.assign({ termino: e.potencia * D.potencia.eur_kw_mes }, e));
+  function leer(clave) { try { return JSON.parse(localStorage.getItem(clave)); } catch (e) { return null; } }
+  function guardar(clave, valor) { try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* sin almacenamiento */ } }
+
+  var guardado = leer(CLAVE) || {};
+  var estado = Object.assign({}, HOY, guardado.estado), precios = Object.assign({}, PRECIOS, guardado.precios);
+  if (!ORIGINAL.tarifas[estado.tarifa]) estado.tarifa = 'naturgy';
+  var D = ORIGINAL, r, base, dia = 195, hora = 14, modoMeses = 'energia', mesElegido = 6;
+
+  function con(cambios) { return Object.assign({}, estado, cambios); }
+  function simula(cfg) { return M.simular(D, cfg); }
+  function pvDe(paneles) { return paneles === PANELES ? KWP : Math.round(paneles * KWP / PANELES * 1e4) / 1e4; }
+  function panelesDe(pv) { return Math.round(pv / KWP * PANELES); }
+
+  function diaYMes(d) {
+    var m = 0;
+    while (d >= M.DIAS[m]) { d -= M.DIAS[m]; m++; }
+    return { dia: d + 1, mes: m };
+  }
+  function nombreDia(d) { var f = diaYMes(d); return f.dia + ' de ' + MESES[f.mes]; }
+
+  // Nubes de cada día: lo que dieron las placas frente al mejor día cercano.
+  var NUBES = (function () {
+    var total = [];
+    for (var d = 0; d < 365; d++) {
+      var s = 0;
+      for (var h = 0; h < 24; h++) s += ORIGINAL.pv_w_por_kwp[d * 24 + h];
+      total.push(s);
+    }
+    return total.map(function (v, d) { return 1 - v / Math.max.apply(null, total.slice(Math.max(0, d - 12), d + 13)); });
+  })();
+
+  // --- La casa y el día -------------------------------------------------------
+  var escena = window.EscenaCasa.crear(id('escena'));
+
+  function serieDia(nombre) { return Array.prototype.slice.call(r.serie[nombre], dia * 24, dia * 24 + 24); }
+
+  function pintarDia() {
+    var h = Math.min(23, Math.floor(hora));
+    // Los valores son medias de cada hora: se interpola entre sus centros.
+    var pos = dia * 24 + hora - 0.5, a = Math.floor(pos), t = pos - a;
+    function en(serie) {
+      var i = acota(a, 0, 8759), j = acota(a + 1, 0, 8759);
+      return (serie[i] * (1 - t) + serie[j] * t) / 1000;
+    }
+    var s = r.serie, v = { pv: en(s.pv), casa: en(s.casa), coche: en(s.coche), compra: en(s.compra), vertido: en(s.vertido) };
+    v.bat = v.pv + v.compra - v.casa - v.coche - v.vertido;  // lo que falta para cuadrar entra o sale de la batería
+    var arco = M.ortoYOcaso(D.meta, dia), altura = M.alturaSol(D.meta, dia, hora);
+    escena.pintar({
+      altura: altura, avance: acota((hora - arco.orto) / (arco.ocaso - arco.orto), -0.08, 1.08), hora: hora, nubes: NUBES[dia],
+      paneles: panelesDe(estado.pv), kwp: estado.pv, bateria: estado.bateria, soc: en(s.soc), coche: estado.coche, kw: v
+    });
+    id('escena').classList.toggle('noche', altura < -1);
+
+    id('dia-nombre').textContent = nombreDia(dia);
+    id('hora').value = hora;
+    id('hora').setAttribute('aria-valuetext', h + ' horas');
+    var gasto = v.casa + v.coche;
+    var frase = v.pv < 0.05 ? 'Sin sol, la casa gasta ' + kw(gasto) : 'Las placas dan ' + kw(v.pv) + ' y la casa gasta ' + kw(gasto);
+    var resto = v.bat > 0.05 ? ' La batería guarda ' + kw(v.bat) + '.' : v.bat < -0.05 ? ' La batería pone ' + kw(-v.bat) + '.' : '';
+    resto += v.compra > 0.05 ? ' Compráis ' + kw(v.compra) + '.' : v.vertido > 0.05 ? ' Sobran ' + kw(v.vertido) + ', que van a la red.' : '';
+    id('lectura').innerHTML = '<strong>A las ' + h + ' h.</strong> ' + frase + '.' + resto;
+
+    var pv = serieDia('pv'), casa = serieDia('casa'), coche = serieDia('coche'), compra = serieDia('compra');
+    function miles(x) { return x / 1000; }
+    var datos = { pv: pv.map(miles), gasto: casa.map(function (x, i) { return (x + coche[i]) / 1000; }), compra: compra.map(miles) };
+    var max = Math.max(3, Math.max.apply(null, datos.pv), Math.max.apply(null, datos.gasto)) * 1.08;
+    G.dia(id('grafico-dia'), datos, hora, max);
+    Array.prototype.forEach.call(id('dias-tipo').children, function (b) { b.setAttribute('aria-pressed', +b.dataset.dia === dia); });
   }
 
-  var estado = copia();
-  var base = simular(HOY);
-  var ultimo = base;
-  var mesActivo = 0;
-  var horaActiva = 13;
+  function irAlDia(d, h) {
+    dia = (d + 365) % 365;
+    if (h !== undefined) hora = h;
+    mesElegido = diaYMes(dia).mes;
+    pintarDia(); marcarAzulejo(); pintarMeses();
+  }
 
-  // --- Controles ----------------------------------------------------------
-  Object.keys(D.tarifas).forEach(function (t) {
-    var o = document.createElement('option');
-    o.value = t; o.textContent = D.tarifas[t].nombre;
-    id('tarifa').appendChild(o);
-  });
-
-  // Cada botón parte de la casa de hoy, no de lo que hubiera puesto antes.
-  var PRESETS = [
-    ['Tu casa hoy', {}],
-    ['Batería de 10 kWh', { bateria: 10 }],
-    ['+2 kWp de placas', { pv: KWP + 2 }],
-    ['8 kW de potencia', { potencia: 8 }],
-    ['Agua a mediodía', { flexible: true }],
-    ['Discriminación horaria', { tarifa: 'tou' }],
-    ['Placas, batería y agua', { pv: KWP + 2, bateria: 10, flexible: true }]
-  ].map(function (p) {
+  [['Verano', 195], ['Invierno', 14], ['Día nublado', (function () {
+    var peor = 200;
+    for (var d = 245; d < 334; d++) if (NUBES[d] > NUBES[peor]) peor = d;
+    return peor;
+  })()]].forEach(function (x) {
     var b = document.createElement('button');
-    b.type = 'button'; b.textContent = p[0];
-    b.addEventListener('click', function () { estado = copia(p[1]); pintar(); });
-    id('presets').appendChild(b);
-    return { boton: b, firma: JSON.stringify(copia(p[1])) };
+    b.type = 'button'; b.textContent = x[0]; b.dataset.dia = x[1];
+    b.addEventListener('click', function () { parar(); irAlDia(x[1], 14); });
+    id('dias-tipo').appendChild(b);
+  });
+  (function () {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Ahora';
+    b.addEventListener('click', function () {
+      var a = new Date();
+      parar();
+      irAlDia(Math.min(364, Math.round((Date.UTC(2026, a.getMonth(), a.getDate()) - Date.UTC(2026, 0, 1)) / 864e5)), a.getHours() + a.getMinutes() / 60);
+    });
+    id('dias-tipo').appendChild(b);
+  })();
+  id('dia-antes').addEventListener('click', function () { irAlDia(dia - 1); });
+  id('dia-despues').addEventListener('click', function () { irAlDia(dia + 1); });
+  id('hora').addEventListener('input', function () { parar(); hora = parseFloat(this.value); pintarDia(); });
+
+  var reloj = null;
+  function parar() {
+    if (reloj) cancelAnimationFrame(reloj);
+    reloj = null;
+    id('reproducir').textContent = 'Ver el día';
+  }
+  // Pasa el día entero en unos doce segundos.
+  function correr(hasta) {
+    var antes = performance.now();
+    id('reproducir').textContent = 'Parar';
+    function paso(t) {
+      hora += Math.min(80, t - antes) / 1000 * 2;
+      antes = t;
+      if (hora >= hasta) { hora = hasta; pintarDia(); parar(); return; }
+      pintarDia();
+      reloj = requestAnimationFrame(paso);
+    }
+    reloj = requestAnimationFrame(paso);
+  }
+  id('reproducir').addEventListener('click', function () {
+    if (reloj) { parar(); return; }
+    if (hora > 23) hora = 0;
+    correr(23.75);
   });
 
-  ['pv', 'bateria', 'potencia', 'precio', 'escala'].forEach(function (c) {
-    id(c).addEventListener('input', function () { estado[c] = parseFloat(this.value); pintar(); });
+  // --- Factura ------------------------------------------------------------------
+  function cambioTexto(delta) {
+    return Math.abs(delta) < 1 ? '' : delta < 0 ? eur(-delta) + ' menos que hoy' : eur(delta) + ' más que hoy';
+  }
+
+  function pintarTotal() {
+    var delta = r.total - base.total;
+    id('total-cifra').textContent = id('fija-total').textContent = eur(r.total);
+    id('total-cambio').textContent = cambioTexto(delta) ? cambioTexto(delta) + '.' : 'Es la casa de hoy: ' + eur(r.total / 12) + ' al mes de media.';
+    id('fija-cambio').textContent = cambioTexto(delta) || 'la casa de hoy';
+    var energia = Math.max(0, r.compraEur - r.descuento), bruto = Math.max(1, r.compraEur + r.potencia + r.impuestos);
+    var descuento = Math.min(r.descuento, r.compraEur + r.potencia);
+    id('reparto').innerHTML = [['r-compra', energia], ['r-excedente', descuento], ['r-potencia', r.compraEur + r.potencia - energia - descuento], ['r-impuestos', r.impuestos]]
+      .map(function (t) { return t[1] > 0.5 ? '<span class="' + t[0] + '" style="flex:' + (t[1] / bruto) + '"></span>' : ''; }).join('');
+    id('partes').innerHTML = [['r-compra', 'Lo que compráis', eur(r.compraEur)], ['r-excedente', 'Lo que descuenta el excedente', '−' + eur(r.descuento)],
+      ['r-potencia', 'Potencia contratada', eur(r.potencia)]].concat(estado.impuestos ? [['r-impuestos', 'Impuestos', eur(r.impuestos)]] : [])
+      .map(function (t) { return '<li><i class="' + t[0] + '"></i>' + t[1] + '<b>' + t[2] + '</b></li>'; }).join('');
+  }
+
+  // --- Mandos ----------------------------------------------------------------------
+  function segmentos(cont, opciones, elegida, alElegir) {
+    cont.innerHTML = '';
+    Object.keys(opciones).forEach(function (k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = opciones[k]; b.dataset.valor = k;
+      b.setAttribute('aria-pressed', k === elegida());
+      b.addEventListener('click', function () { alElegir(k); });
+      cont.appendChild(b);
+    });
+  }
+  function marcarSegmento(cont, valor) {
+    Array.prototype.forEach.call(cont.children, function (b) { b.setAttribute('aria-pressed', b.dataset.valor === valor); });
+  }
+
+  function mando(nombre, leerlo) { id(nombre).addEventListener('input', function () { leerlo(parseFloat(this.value)); cambiar(); }); }
+  mando('pv', function (v) { estado.pv = pvDe(v); });
+  mando('bateria', function (v) { estado.bateria = v; });
+  mando('coche', function (v) { estado.coche = v; });
+  mando('potencia', function (v) { estado.potencia = v; });
+  mando('escala', function (v) { estado.escala = v; });
+  mando('precio', function (v) { estado.precio = v; });
+  mando('excedente', function (v) { estado.excedente = v; });
+  mando('precio-bateria', function (v) { precios.bateria = v; });
+  mando('precio-placas', function (v) { precios.placas = v; });
+  mando('subida', function (v) { precios.subida = v; });
+  ['flexible', 'impuestos'].forEach(function (n) { id(n).addEventListener('change', function () { estado[n] = this.checked; cambiar(); }); });
+  segmentos(id('carga'), CARGAS, function () { return estado.carga; }, function (k) { estado.carga = k; cambiar(); });
+
+  function pintarMandos() {
+    var n = panelesDe(estado.pv), t = D.tarifas.naturgy;
+    id('pv').value = n; id('pv-valor').textContent = n + ' paneles, ' + num(estado.pv, 1) + ' kWp';
+    id('bateria').value = estado.bateria; id('bateria-valor').textContent = estado.bateria ? estado.bateria + ' kWh' : 'ninguna';
+    id('coche').value = estado.coche; id('coche-valor').textContent = estado.coche ? num(estado.coche) + ' km al año' : 'no tenéis';
+    id('carga').hidden = !estado.coche; marcarSegmento(id('carga'), estado.carga);
+    id('potencia').value = estado.potencia; id('potencia-valor').textContent = num(estado.potencia, estado.potencia % 1 ? 1 : 0) + ' kW, ' + eur(r.potencia / 12) + ' al mes';
+    id('potencia-nota').textContent = r.horasPasadas > 0
+      ? 'Se quedaría corta ' + num(r.horasPasadas) + (r.horasPasadas === 1 ? ' hora' : ' horas') + ' al año: saltaría la luz.'
+      : 'La hora que más compráis son ' + kw(r.picoRedKw) + ' de media, pero los picos cortos suben más. Miradlo en el maxímetro de i-de antes de bajar.';
+    id('escala').value = estado.escala; id('escala-valor').textContent = Math.abs(estado.escala - 1) < 0.001 ? 'como en 2026' : num(estado.escala * 100) + ' %';
+    id('flexible').checked = estado.flexible; id('impuestos').checked = estado.impuestos;
+    var p = estado.precio === null ? t.precio_kwh : estado.precio, e = estado.excedente === null ? t.excedente_eur_kwh : estado.excedente;
+    id('precio').value = p; id('precio-valor').textContent = num(p, 3) + ' €/kWh';
+    id('excedente').value = e; id('excedente-valor').textContent = num(e, 3) + ' €/kWh';
+    id('precio-bateria').value = precios.bateria; id('precio-bateria-valor').textContent = num(precios.bateria) + ' €/kWh';
+    id('precio-placas').value = precios.placas; id('precio-placas-valor').textContent = num(precios.placas) + ' €/kWp';
+    id('subida').value = precios.subida; id('subida-valor').textContent = num(precios.subida, precios.subida % 1 ? 1 : 0) + ' %';
+    id('volver').disabled = false;
+  }
+
+  id('volver').addEventListener('click', function () {
+    estado = Object.assign({}, HOY, { impuestos: estado.impuestos }); precios = Object.assign({}, PRECIOS);
+    id('hallazgo').hidden = true;
+    cambiar();
   });
-  id('tarifa').addEventListener('change', function () { estado.tarifa = this.value; estado.precio = null; pintar(); });
-  id('flexible').addEventListener('change', function () { estado.flexible = this.checked; pintar(); });
 
-  function pintarControles(r) {
-    ['pv', 'bateria', 'potencia', 'escala', 'tarifa'].forEach(function (c) { id(c).value = estado[c]; });
-    id('flexible').checked = estado.flexible;
-    id('pv-out').textContent = num(estado.pv, 1) + ' kWp';
-    id('bateria-out').textContent = num(estado.bateria) + ' kWh';
-    id('escala-out').textContent = num(estado.escala * 100) + ' %';
-    id('potencia-out').textContent = num(estado.potencia, estado.potencia % 1 ? 1 : 0) + ' kW · ' +
-      eur(estado.potencia * D.potencia.eur_kw_mes) + '/mes';
-    id('pista-potencia').textContent = 'La hora más cargada del modelo pide ' + num(r.picoKw, 1) +
-      ' kW de media, y los picos cortos son mayores. Antes de bajar, mira el maxímetro de invierno en i-de.';
+  // --- La mejor combinación ----------------------------------------------------------
+  id('buscar').addEventListener('click', function () {
+    var plazo = 15;
+    var mejor = M.mejorCombinacion(D, con({}), precios, plazo);
+    var sinNada = simula(con({ pv: KWP, bateria: 0, flexible: false }));
+    var c = mejor.cfg, extra = panelesDe(c.pv) - PANELES, gasto = M.inversion(D, c, precios);
+    var cosas = [extra ? extra + ' paneles más, si caben en el tejado' : 'las placas que ya tenéis',
+      c.bateria ? 'una batería de ' + c.bateria + ' kWh' : 'sin batería', 'el agua caliente a mediodía'];
+    if (c.coche) cosas.push('el coche cargando ' + CARGAS[c.carga].toLowerCase());
+    if (c.tarifa !== estado.tarifa) cosas.push('la tarifa ' + TARIFAS[c.tarifa]);
+    var cont = id('hallazgo');
+    cont.hidden = false;
+    cont.innerHTML = '<strong>Lo que menos cuesta en ' + plazo + ' años:</strong> ' + enlaza(cosas) + '. ' +
+      (gasto ? 'Inversión de ' + eur(gasto) + '. ' : 'Sin inversión. ') + 'Ahorra ' + eur(sinNada.total * plazo - mejor.coste) + ' en total frente a no tocar nada.' +
+      (extra ? ' Cuenta con que os sigan pagando ' + num(c.excedente === null ? D.tarifas[c.tarifa].excedente_eur_kwh : c.excedente, 2) + ' € por cada kWh vertido.' : '') + '<br>';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'secundario'; b.textContent = 'Ponerla en la casa';
+    b.addEventListener('click', function () { estado = c; cambiar(); });
+    cont.appendChild(b);
+  });
 
-    var t = D.tarifas[estado.tarifa];
-    var fijo = !t.precios_horarios && !t.precios_serie;
-    id('precio').disabled = !fijo;
-    if (fijo) {
-      var v = estado.precio === null ? t.precio_kwh : estado.precio;
-      id('precio').value = v;
-      id('precio-out').textContent = num(v, 3) + ' €/kWh';
-      id('pista-precio').textContent = 'Tu tarifa actual: ' + num(t.precio_kwh, 6) + ' €/kWh a cualquier hora.';
-    } else if (t.precios_horarios) {
-      var p = t.precios_horarios;
-      id('precio-out').textContent = 'por horas';
-      id('pista-precio').textContent = 'Valle ' + num(p.valle, 3) + ', llano ' + num(p.llano, 3) + ' y punta ' + num(p.punta, 3) + ' €/kWh.';
-    } else {
-      id('precio-out').textContent = 'por horas';
-      id('pista-precio').textContent = 'Precio real de cada hora; de media, ' + num(t.precio_medio, 3) + ' €/kWh sin impuestos.';
-    }
-
-    var firma = JSON.stringify(estado);
-    PRESETS.forEach(function (p) {
-      p.boton.classList.toggle('activo', p.firma === firma);
-      p.boton.setAttribute('aria-pressed', p.firma === firma);
+  // --- El año en azulejos ----------------------------------------------------------------
+  var LADO = 20, piezas = [];
+  (function () {
+    var out = '', d = 0;
+    [[0, 6, 'De enero a junio, el dueño anterior'], [6, 12, 'De julio a diciembre, vosotros']].forEach(function (s) {
+      out += '<h3>' + s[2] + '</h3><div class="semestre">';
+      for (var m = s[0]; m < s[1]; m++) {
+        var hueco = (3 + d) % 7, filas = Math.ceil((hueco + M.DIAS[m]) / 7);
+        out += '<div class="mes"><p>' + mayuscula(MESES[m]) + '</p><svg viewBox="-1 -1 ' + (7 * LADO + 2) + ' ' + (6 * LADO + 2) + '" role="img" aria-label="Días de ' + MESES[m] + '">';
+        for (var k = 0; k < M.DIAS[m]; k++, d++) {
+          var c = (hueco + k) % 7, f = Math.floor((hueco + k) / 7), a = LADO - 1;
+          // El corte en diagonal alterna, como en los azulejos de cartabón.
+          var giro = (c + f) % 2;
+          out += '<g data-dia="' + d + '" transform="translate(' + c * LADO + ',' + f * LADO + ')"><rect class="az-fondo" width="' + a + '" height="' + a + '"/>' +
+            '<path class="az-sol" d="' + (giro ? 'M0,0H' + a + 'V' + a + 'Z' : 'M0,0H' + a + 'L0,' + a + 'Z') + '"/>' +
+            '<path class="az-casa" d="' + (giro ? 'M0,0L' + a + ',' + a + 'H0Z' : 'M' + a + ',0V' + a + 'H0Z') + '"/>' +
+            (ORIGINAL.medidos[d] ? '' : '<circle class="az-punto" cx="' + a / 2 + '" cy="' + a / 2 + '" r="2.2"/>') + '</g>';
+        }
+        out += '</svg></div>';
+      }
+      out += '</div>';
     });
-    id('nota-modelo').textContent = estado.bateria > 0
-      ? 'La batería hace ' + num(r.descargadaKwh / estado.bateria) + ' ciclos al año y devuelve ' + kwh(r.descargadaKwh) + '.'
-      : 'Sin batería física. La virtual de Naturgy ya guarda el excedente en euros.';
-  }
-
-  // --- Gráficos: se dibujan al ancho real, para que el texto no encoja ----
-  function lienzo(cont, alto, titulo, dibujar) {
-    var W = Math.max(260, cont.clientWidth);
-    cont.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + alto + '" width="' + W + '" height="' + alto +
-      '" role="img" aria-label="' + titulo + '">' + dibujar(W, alto) + '</svg>';
-  }
-
-  // Pasos redondos para el eje: 0, 500, 1.000... en vez de 502, 1.003.
-  function escalaEje(max, divisiones) {
-    var bruto = max / divisiones;
-    var orden = Math.pow(10, Math.floor(Math.log(bruto) / Math.LN10));
-    var paso = [1, 2, 2.5, 5, 10].map(function (k) { return k * orden; })
-      .filter(function (p) { return p >= bruto - 1e-9; })[0];
-    return { paso: paso, max: paso * Math.ceil(max / paso - 1e-9) };
-  }
-
-  function rejilla(eje, y, L, W, R, decimales) {
-    var out = '';
-    for (var v = 0; v <= eje.max + 1e-9; v += eje.paso) {
-      out += '<line class="rejilla" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
-        '<text class="eje" x="' + (L - 7) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + num(v, decimales) + '</text>';
-    }
-    return out;
-  }
-
-  function graficoMeses(r) {
-    lienzo(id('grafico-meses'), 262, 'Producción y consumo de cada mes en kWh', function (W, H) {
-      var L = 44, R = 4, T = 34, B = 24, ph = H - T - B, paso = (W - L - R) / 12;
-      var max = 0;
-      r.porMes.forEach(function (m) { max = Math.max(max, m.produccion, m.consumo); });
-      var eje = escalaEje(max || 1, 4);
-      var y = function (v) { return T + ph - v / eje.max * ph; };
-      var ancho = Math.min(34, paso * 0.62);
-      var xm = L + paso * MES_MUDANZA;
-      var out = '<text class="eje" x="' + (L - 7) + '" y="12" text-anchor="end">kWh</text>' +
-        '<text class="eje" x="' + (xm - 8) + '" y="12" text-anchor="end">dueño anterior</text>' +
-        '<text class="eje fuerte" x="' + (xm + 8) + '" y="12">vosotros</text>' +
-        '<line class="corte" x1="' + xm + '" x2="' + xm + '" y1="2" y2="' + (T + ph) + '"/>' +
-        '<rect class="seleccion" x="' + (L + paso * mesActivo) + '" y="' + (T - 8) + '" width="' + paso + '" height="' + (ph + B + 8) + '" rx="6"/>' +
-        rejilla(eje, y, L, W, R, 0);
-      r.porMes.forEach(function (m, i) {
-        var x = L + paso * i + (paso - ancho) / 2;
-        var hueco = m.autoconsumo > 0 && m.vertido > 0 ? 2 : 0;
-        var arriba = Math.max(0, y(m.autoconsumo) - y(m.produccion) - hueco);
-        out += '<rect class="b-auto" x="' + x + '" y="' + y(m.autoconsumo) + '" width="' + ancho + '" height="' + (y(0) - y(m.autoconsumo)) + '"/>' +
-          '<rect class="b-vertido" x="' + x + '" y="' + y(m.produccion) + '" width="' + ancho + '" height="' + arriba + '" rx="' + Math.min(3, arriba / 2) + '"/>' +
-          '<text class="eje' + (i === mesActivo ? ' fuerte' : '') + '" x="' + (x + ancho / 2) + '" y="' + (H - 7) + '" text-anchor="middle">' +
-          (paso < 26 ? MESES[i][0].toUpperCase() : MESES[i]) + '</text>';
-      });
-      var centro = function (i) { return L + paso * (i + 0.5); };
-      out += '<polyline class="l-consumo" points="' + r.porMes.map(function (m, i) { return centro(i) + ',' + y(m.consumo); }).join(' ') + '"/>';
-      r.porMes.forEach(function (m, i) {
-        out += '<circle class="p-consumo" cx="' + centro(i) + '" cy="' + y(m.consumo) + '" r="4"/>';
-      });
-      // Zonas de toque: toda la columna, no sólo la barra.
-      r.porMes.forEach(function (m, i) {
-        out += '<rect class="toque" data-mes="' + i + '" tabindex="0" role="button" aria-label="' + MESES_LARGOS[i] +
-          '" x="' + (L + paso * i) + '" y="0" width="' + paso + '" height="' + H + '"/>';
-      });
-      return out;
+    id('azulejos').innerHTML = out;
+    Array.prototype.forEach.call(id('azulejos').querySelectorAll('g[data-dia]'), function (g) { piezas[+g.dataset.dia] = g; });
+    id('azulejos').addEventListener('click', function (ev) {
+      var g = ev.target.closest('g[data-dia]');
+      if (g) { parar(); irAlDia(+g.dataset.dia); }
     });
+    id('ir-al-dia').addEventListener('click', function () { id('escena').scrollIntoView({ block: 'start' }); });
+  })();
+
+  function sumaDia(serie, d) { var s = 0; for (var h = 0; h < 24; h++) s += serie[d * 24 + h]; return s / 1000; }
+
+  function pintarAzulejos() {
+    var pv = [], gasto = [];
+    for (var d = 0; d < 365; d++) { pv.push(sumaDia(r.serie.pv, d)); gasto.push(sumaDia(r.serie.casa, d) + sumaDia(r.serie.coche, d)); }
+    // Una sola escala para los dos colores: así se ve quién gana cada día.
+    var tope = 72;
+    piezas.forEach(function (g, d) {
+      g.children[1].style.opacity = acota(pv[d] / tope, 0.05, 1).toFixed(2);
+      g.children[2].style.opacity = acota(gasto[d] / tope, 0.05, 1).toFixed(2);
+    });
+    var sobra = r.porMes.filter(function (m) { return m.produccion > m.consumo; }).length;
+    id('titulo-anio').textContent = sobra === 0 ? 'Ningún mes os llega con las placas' : sobra === 12 ? 'Todos los meses os sobra sol' : 'Os sobra sol ' + sobra + ' meses al año';
+    marcarAzulejo();
   }
 
+  function marcarAzulejo() {
+    var antes = id('azulejos').querySelector('.az-elegido');
+    if (antes) antes.remove();
+    var m = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    m.setAttribute('class', 'az-elegido'); m.setAttribute('x', -0.5); m.setAttribute('y', -0.5); m.setAttribute('width', LADO); m.setAttribute('height', LADO);
+    piezas[dia].appendChild(m);
+    piezas[dia].parentNode.appendChild(piezas[dia]);  // encima de sus vecinos
+    id('lectura-azulejo').innerHTML = '<strong>' + mayuscula(nombreDia(dia)) + ':</strong> las placas dan ' + kwh(sumaDia(r.serie.pv, dia)) + ' y se gastan ' +
+      kwh(sumaDia(r.serie.casa, dia) + sumaDia(r.serie.coche, dia)) + '. Se compran ' + kwh(sumaDia(r.serie.compra, dia)) + ' y se vierten ' + kwh(sumaDia(r.serie.vertido, dia)) + '.';
+  }
+
+  // --- Flujo del año y meses -----------------------------------------------------------------
+  function pintarFlujo() {
+    var fuera = r.prodKwh > 0 ? Math.round(r.vertidoKwh / r.prodKwh * 10) : 0;
+    id('titulo-flujo').textContent = r.prodKwh < 1 ? 'Sin placas, todo viene de la red' : 'De cada 10 kWh de las placas, ' + fuera + (fuera === 1 ? ' se va' : ' se van') + ' a la red';
+    G.flujo(id('grafico-flujo'), r);
+  }
+
+  segmentos(id('modo-meses'), { energia: 'Energía', euros: 'Euros' }, function () { return modoMeses; }, function (k) { modoMeses = k; marcarSegmento(id('modo-meses'), k); pintarMeses(); });
+
+  function pintarMeses() {
+    var lista = r.porMes.map(function (m) { return Object.assign({ factura: m.pagado * r.factor }, m); }), m = lista[mesElegido];
+    G.meses(id('grafico-meses'), lista, modoMeses, mesElegido, MESES, MUDANZA);
+    id('lectura-mes').innerHTML = '<strong>' + mayuscula(MESES[mesElegido]) + ', ' + eur(m.factura) + '.</strong> Se gastan ' + kwh(m.consumo) + ', las placas dan ' + kwh(m.produccion) +
+      ' y se compran ' + kwh(m.compra) + (m.saldo >= 1 ? '. Quedan ' + eur(m.saldo) + ' en la batería virtual.' : '.');
+    id('leyenda-meses').innerHTML = modoMeses === 'euros' ? '<span>Factura de cada mes, con el saldo de la batería virtual ya descontado</span>'
+      : '<span><i class="k-auto"></i>placas que usa la casa</span><span><i class="k-sol"></i>placas que van a la red</span><span><i class="k-casa"></i>gasto</span>';
+  }
   function elegirMes(ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-mes]') : null;
+    var t = ev.target.closest('[data-mes]');
     if (!t || (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ')) return;
     ev.preventDefault();
-    mesActivo = parseInt(t.getAttribute('data-mes'), 10);
-    pintarMeses(ultimo);
-    pintarDia(ultimo);
-    if (ev.type === 'keydown') id('grafico-meses').querySelector('[data-mes="' + mesActivo + '"]').focus();
+    mesElegido = +t.getAttribute('data-mes');
+    pintarMeses();
+    if (ev.type === 'keydown') id('grafico-meses').querySelector('[data-mes="' + mesElegido + '"]').focus();
   }
   id('grafico-meses').addEventListener('click', elegirMes);
   id('grafico-meses').addEventListener('keydown', elegirMes);
 
-  function pintarMeses(r) {
-    graficoMeses(r);
-    var m = r.porMes[mesActivo];
-    id('detalle-mes').innerHTML = '<strong>' + mayuscula(MESES_LARGOS[mesActivo]) + ': ' + eur(m.pagado) + '.</strong> ' +
-      'Gastáis ' + kwh(m.consumo) + ' y las placas dan ' + kwh(m.produccion) + '. Compráis ' + kwh(m.compra) + ' (' + eur(m.coste) +
-      ') y vertéis ' + kwh(m.vertido) + ' (' + eur(m.excedente) + ')' +
-      (m.saldo >= 1 ? '. Quedan ' + eur(m.saldo) + ' en la batería virtual.' : '.');
-    id('tabla-meses').innerHTML = '<table><thead><tr><th>Mes</th><th class="num">Gasto</th><th class="num">Placas</th>' +
-      '<th class="num">Compra</th><th class="num">Vertido</th><th class="num">Saldo</th><th class="num">Factura</th></tr></thead><tbody>' +
-      r.porMes.map(function (f, i) {
-        return '<tr><td>' + MESES[i] + '</td><td class="num">' + num(f.consumo) + '</td><td class="num">' + num(f.produccion) +
-          '</td><td class="num">' + num(f.compra) + '</td><td class="num">' + num(f.vertido) + '</td><td class="num">' + eur(f.saldo) +
-          '</td><td class="num"><strong>' + eur(f.pagado) + '</strong></td></tr>';
-      }).join('') + '</tbody></table>';
-  }
-
-  function graficoDia(r) {
-    var p = r.dias[mesActivo];
-    var conBateria = estado.bateria > 0;
-    lienzo(id('grafico-dia'), conBateria ? 318 : 236, 'Día tipo de ' + MESES_LARGOS[mesActivo] + ' en kW', function (W, H) {
-      var L = 44, R = 12, T = 24, ph = 184, yBase = T + ph;
-      // La escala sale de todos los meses: así se comparan al cambiar.
-      var max = 0;
-      r.dias.forEach(function (d) { max = Math.max(max, Math.max.apply(null, d.consumo), Math.max.apply(null, d.pv)); });
-      var eje = escalaEje(max || 1, 4);
-      var x = function (h) { return L + h / 23 * (W - L - R); };
-      var y = function (v) { return yBase - v / eje.max * ph; };
-      var puntos = function (serie, fy) { return serie.map(function (v, h) { return x(h) + ',' + fy(v); }).join(' '); };
-      var out = '<text class="eje" x="' + (L - 7) + '" y="12" text-anchor="end">kW</text>' +
-        rejilla(eje, y, L, W, R, eje.paso % 1 ? 1 : 0) +
-        '<polygon class="a-sol" points="' + x(0) + ',' + yBase + ' ' + puntos(p.pv, y) + ' ' + x(23) + ',' + yBase + '"/>' +
-        '<polyline class="l-sol" points="' + puntos(p.pv, y) + '"/>' +
-        '<polyline class="l-consumo" points="' + puntos(p.consumo, y) + '"/>' +
-        '<polyline class="l-compra" points="' + puntos(p.compra, y) + '"/>';
-      [0, 6, 12, 18, 23].forEach(function (h) {
-        out += '<text class="eje" x="' + x(h) + '" y="' + (yBase + 18) + '" text-anchor="middle">' + h + ' h</text>';
-      });
-      if (conBateria) {
-        // La batería va en su propia franja: kWh y kW no comparten eje.
-        var util = estado.bateria * 0.9, t2 = yBase + 46, h2 = 58;
-        var y2 = function (v) { return t2 + h2 - v / util * h2; };
-        out += '<text class="eje" x="' + L + '" y="' + (t2 - 8) + '">Carga de la batería (kWh)</text>' +
-          rejilla({ paso: util, max: util }, y2, L, W, R, 0) +
-          '<polygon class="a-soc" points="' + x(0) + ',' + (t2 + h2) + ' ' + puntos(p.soc, y2) + ' ' + x(23) + ',' + (t2 + h2) + '"/>' +
-          '<polyline class="l-soc" points="' + puntos(p.soc, y2) + '"/>';
-      }
-      out += '<line class="cursor" x1="' + x(horaActiva) + '" x2="' + x(horaActiva) + '" y1="' + T + '" y2="' + (conBateria ? yBase + 104 : yBase) + '"/>' +
-        '<circle class="p-sol" cx="' + x(horaActiva) + '" cy="' + y(p.pv[horaActiva]) + '" r="4"/>' +
-        '<circle class="p-consumo" cx="' + x(horaActiva) + '" cy="' + y(p.consumo[horaActiva]) + '" r="4"/>';
-      return out;
-    });
-  }
-
-  function moverHora(ev) {
-    var cont = id('grafico-dia');
-    var c = cont.getBoundingClientRect();
-    var h = Math.round((ev.clientX - c.left - 44) / (c.width - 56) * 23);
-    h = Math.max(0, Math.min(23, h));
-    if (h !== horaActiva) { horaActiva = h; pintarDia(ultimo); }
-  }
-  id('grafico-dia').addEventListener('pointermove', moverHora);
-  id('grafico-dia').addEventListener('pointerdown', moverHora);
-
-  function pintarDia(r) {
-    id('titulo-dia').textContent = 'Día tipo de ' + MESES_LARGOS[mesActivo];
-    graficoDia(r);
-    var p = r.dias[mesActivo], h = horaActiva;
-    id('lectura-dia').innerHTML = '<span>A las ' + h + ' h</span>' +
-      '<span>placas <strong>' + num(p.pv[h], 1) + ' kW</strong></span>' +
-      '<span>casa <strong>' + num(p.consumo[h], 1) + ' kW</strong></span>' +
-      '<span>red <strong>' + num(p.compra[h], 1) + ' kW</strong></span>' +
-      (estado.bateria > 0 ? '<span>batería <strong>' + num(p.soc[h], 1) + ' kWh</strong></span>' : '');
-  }
-
-  // --- Resultados ---------------------------------------------------------
-  function tarjetaKpi(etiqueta, valor, detalle) {
-    return '<div class="kpi"><div class="etiqueta">' + etiqueta + '</div><div class="valor">' + valor + '</div><div class="detalle">' + detalle + '</div></div>';
-  }
-
-  function pintarKpis(r) {
-    var excedente = r.porMes.reduce(function (s, m) { return s + m.excedente; }, 0);
-    id('kpis').innerHTML =
-      tarjetaKpi('Consumo de la casa', kwh(r.consumoKwh), D.meta.fuente === 'real'
-        ? D.meta.dias_reales + ' días medidos de 2026; el resto, estimado' : 'al año, sintético') +
-      tarjetaKpi('Producción', kwh(r.prodKwh), num(estado.pv, 1) + ' kWp de placas') +
-      tarjetaKpi('Autoconsumo', num(r.cobertura) + ' %', kwh(r.autoconsumoKwh) + ' de lo que gastáis sale de las placas') +
-      tarjetaKpi('Vertido a la red', kwh(r.vertidoKwh), 'vale ' + eur(excedente) + ' en la factura' +
-        (r.saldo >= 1 ? '; ' + eur(r.saldo) + ' pasan al año siguiente' : ''));
-  }
-
-  function pintarDelta(el, delta) {
-    var nada = Math.abs(delta) < 1;
-    el.className = 'delta ' + (nada ? 'igual' : delta < 0 ? 'baja' : 'sube');
-    el.textContent = nada ? 'tu casa hoy' : conSigno(delta, eur) + ' al año';
-  }
-
-  function pintarFactura(r) {
-    id('total-cifra').textContent = id('fija-total').textContent = eur(r.total);
-    pintarDelta(id('total-delta'), r.total - base.total);
-    pintarDelta(id('fija-delta'), r.total - base.total);
-    var bruto = Math.max(1, r.compraEur + r.potencia);
-    var energia = Math.max(0, r.compraEur - r.descuento);
-    var tramos = [['c-auto', energia], ['c-vertido rayado', r.descuento], ['c-potencia', bruto - energia - r.descuento]];
-    id('composicion').innerHTML = tramos.map(function (t) {
-      return '<span class="' + t[0] + '" style="width:' + (Math.max(0, t[1]) / bruto * 100) + '%"></span>';
-    }).join('');
-    id('leyenda-composicion').innerHTML =
-      '<span><i class="c-auto"></i>Compra a la red: ' + eur(r.compraEur) + '</span>' +
-      '<span><i class="c-vertido rayado"></i>Os descuenta el excedente: −' + eur(r.descuento) + '</span>' +
-      '<span><i class="c-potencia"></i>Término de potencia: ' + eur(r.potencia) + '</span>';
-  }
-
-  function pintar() {
-    var r = ultimo = simular(estado);
-    pintarControles(r);
-    pintarKpis(r);
-    pintarFactura(r);
-    pintarComparador();
-    pintarMeses(r);
-    pintarDia(r);
-  }
-
-  function pintarComparador() {
-    var filas = Object.keys(D.tarifas).map(function (t) {
-      // El precio a mano sólo vale para la tarifa plana que lo tiene puesto.
-      var cfg = Object.assign({}, estado, { tarifa: t, precio: t === estado.tarifa ? estado.precio : null });
-      return { t: t, total: simular(cfg).total };
-    }).sort(function (a, b) { return a.total - b.total; });
-    id('comparador').innerHTML = '<table><thead><tr><th>Tarifa</th><th class="num">Al año</th><th class="num">Diferencia</th></tr></thead><tbody>' +
-      filas.map(function (f) {
-        var deMas = f.total - filas[0].total;
-        return '<tr' + (f.t === estado.tarifa ? ' class="elegida"' : '') + '><td>' + D.tarifas[f.t].nombre + '</td>' +
-          '<td class="num">' + eur(f.total) + '</td><td class="num">' + (deMas < 1 ? 'la más barata' : '+' + eur(deMas)) + '</td></tr>';
-      }).join('') + '</tbody></table>';
-    var p = D.tarifas.pvpc;
-    id('nota-comparador').textContent = (p ? 'PVPC con los precios de Red Eléctrica de cada hora de 2026. ' + (p.excedente_estimado
-      ? 'Lo que paga por el excedente está estimado a partir de esos precios, tirando a favor del PVPC. ' : '') : '') +
-      'Sólo energía y potencia, sin impuestos.';
-  }
-
-  // --- Lo que no cambia con los controles ---------------------------------
-  function pintarPeriodos() {
-    var p = D.periodos, cont = id('tarjeta-periodos');
-    if (!p) { cont.hidden = true; return; }
-    cont.innerHTML =
-      '<h2>Qué es vuestro y qué es del dueño anterior</h2>' +
-      '<p class="sub">La casa es vuestra desde el <strong>1 de julio de 2026</strong>. La factura de abajo es del año completo, así que el gasto de enero a junio es el del dueño anterior. En julio de 2027 ya habrá un año entero vuestro.</p>' +
-      '<div class="kpis">' +
-      tarjetaKpi('Vuestro, desde julio', kwh(p.nuestro.consumo_kwh),
-        p.nuestro.dias + ' días medidos, ' + num(p.nuestro.consumo_kwh / p.nuestro.dias, 1) + ' kWh al día') +
-      tarjetaKpi('Dueño anterior', kwh(p.anterior.consumo_kwh),
-        p.anterior.dias + ' días medidos, ' + num(p.anterior.consumo_kwh / p.anterior.dias, 1) + ' kWh al día') +
-      '</div>';
-  }
-
-  function pintarPalancas() {
-    var max = Math.max.apply(null, D.palancas.map(function (p) { return Math.abs(p.ahorro_eur); }));
-    // Primero lo que no cuesta nada, luego lo que se paga antes y al final lo que sale peor.
-    var orden = D.palancas.slice().sort(function (a, b) {
-      var ga = a.payback_anios === null ? Infinity : a.payback_anios;
-      var gb = b.payback_anios === null ? Infinity : b.payback_anios;
-      return ga === gb ? b.ahorro_eur - a.ahorro_eur : ga - gb;
-    });
-    id('palancas').innerHTML = orden.map(function (p) {
-      var ahorra = p.ahorro_eur > 0.5;
-      var plazo = !ahorra ? 'No compensa' : !p.inversion_eur ? 'Sin inversión'
-        : 'Cuesta ' + eur(p.inversion_eur) + ' y se paga en ' + num(p.payback_anios) + ' años';
-      return '<div class="palanca' + (ahorra ? '' : ' negativa') + '">' +
-        '<div class="texto"><strong>' + p.palanca + '</strong><p>' + p.nota + '</p></div>' +
-        '<div class="ahorro"><strong>' + (ahorra ? eur(p.ahorro_eur) + ' menos' : eur(-p.ahorro_eur) + ' más') + '</strong><p>' + plazo + '</p></div>' +
-        '<div class="barra"><span style="width:' + Math.abs(p.ahorro_eur) / max * 100 + '%"></span></div></div>';
-    }).join('');
-  }
-
-  function claseError(e) { return Math.abs(e) <= 10 ? 'bien' : Math.abs(e) <= 25 ? '' : 'mal'; }
-  function celdaError(e) {
-    return e === null || e === undefined || !isFinite(e) ? '—'
-      : '<span class="' + claseError(e) + '">' + conSigno(e, function (v) { return num(v); }) + ' %</span>';
-  }
-
-  function tablaValidacion(filas) {
-    return '<table><thead><tr><th>Dato</th><th class="num">Modelo</th><th class="num">Real</th><th class="num">Error</th></tr></thead><tbody>' +
-      filas.map(function (f) {
-        return '<tr><td>' + f.dato + ' (' + f.unidad + ')<small>' + f.fuente + '</small></td><td class="num">' + num(f.modelo, f.unidad === 'kW' ? 1 : 0) +
-          '</td><td class="num">' + (f.real === null ? 'pendiente' : num(f.real, f.unidad === 'kW' ? 1 : 0)) +
-          '</td><td class="num">' + celdaError(f.error_pct) + '</td></tr>';
-      }).join('') + '</tbody></table>';
-  }
-
-  function pintarValidacion() {
-    id('validacion-reparto').innerHTML = D.validacion_reparto.length
-      ? tablaValidacion(D.validacion_reparto) +
-        '<p class="sub">Si el modelo compra de más, lo más probable es que la casa gaste a mediodía más de lo que supone. Se arregla con datos horarios de SolarEdge. Mientras tanto, cada 100 kWh de error al año son unos 8 €.</p>'
-      : '';
-    id('validacion').innerHTML = tablaValidacion(D.validacion);
-  }
-
-  function pintarFuentes() {
-    id('fuentes').innerHTML = '<table><thead><tr><th>Concepto</th><th>Valor</th><th>Tipo</th></tr></thead><tbody>' +
-      D.fuentes.map(function (f) {
-        return '<tr><td>' + f.concepto + '<small>' + f.fuente + '</small></td><td>' + f.valor +
-          '</td><td><span class="etiqueta-tipo ' + f.tipo + '">' + f.tipo + '</span></td></tr>';
-      }).join('') + '</tbody></table>';
-  }
-
-  function pintarMetodo() {
-    id('metodo').innerHTML = [
-      'Consumo y producción: el total de cada día es el que midieron el contador y el inversor. Los días sin dato llevan la media de los días medidos más cercanos.',
-      'Reparto por horas: es modelado. El consumo sigue la calefacción por grados-día, dos cargas de agua caliente, la depuradora de abril a octubre y la carga base. La producción sigue la posición del sol en Talavera, en hora de reloj: el sol culmina hacia las 13:20 en invierno y las 14:20 en verano.',
-      'Batería física: guarda todo lo que sobra y suelta todo lo que falta, hora a hora, con 5 kW de máximo.',
-      'Factura: el excedente descuenta cada mes hasta lo que hayáis comprado. Lo que pasa de ahí queda como saldo en la batería virtual y descuenta los meses siguientes, término de potencia incluido.',
-      'Todo se calcula en tu navegador, sin servidor ni librerías.'
-    ].map(function (p) { return '<li>' + p + '</li>'; }).join('');
-  }
-
-  // --- Contraste con el contador ------------------------------------------
-  function leerReal() {
-    try { return JSON.parse(localStorage.getItem(CLAVE_REAL) || '{}'); } catch (e) { return {}; }
-  }
-
-  function pintarContraste() {
-    var real = leerReal();
-    id('contraste').innerHTML = '<table class="contraste"><thead><tr><th>Mes</th><th class="num">Modelo</th><th class="num">Tu contador</th><th class="num">Error</th></tr></thead><tbody>' +
-      base.porMes.map(function (m, i) {
-        return '<tr><td><label for="real-' + i + '">' + MESES[i] + '</label></td><td class="num">' + num(m.compra) + '</td>' +
-          '<td class="num"><input type="number" inputmode="decimal" min="0" id="real-' + i + '" placeholder="kWh"></td>' +
-          '<td class="num" id="error-' + i + '">—</td></tr>';
-      }).join('') + '</tbody></table>';
-    base.porMes.forEach(function (m, i) {
-      var campo = id('real-' + i);
-      if (typeof real[i] === 'number') campo.value = real[i];
-      campo.addEventListener('input', function () {
-        var v = parseFloat(campo.value);
-        if (isNaN(v)) delete real[i]; else real[i] = v;
-        try { localStorage.setItem(CLAVE_REAL, JSON.stringify(real)); } catch (e) { /* sin almacenamiento */ }
-        resumir();
-      });
-    });
-
-    // Sólo cambia los errores: si rehiciera la tabla, el campo perdería el foco.
-    function resumir() {
-      var sumaReal = 0, sumaModelo = 0, n = 0;
-      base.porMes.forEach(function (m, i) {
-        var hay = typeof real[i] === 'number';
-        id('error-' + i).innerHTML = celdaError(hay && real[i] > 0 ? 100 * (m.compra - real[i]) / real[i] : null);
-        if (hay) { sumaReal += real[i]; sumaModelo += m.compra; n++; }
-      });
-      id('contraste-resumen').textContent = n === 0
-        ? 'Todavía no hay datos. Con dos o tres meses ya se ve si el modelo os representa.'
-        : 'Con ' + n + (n === 1 ? ' mes apuntado' : ' meses apuntados') + ', el modelo compra ' + kwh(sumaModelo) + ' y tu contador dice ' + kwh(sumaReal) + '.';
+  // --- Ideas ---------------------------------------------------------------------------------------
+  function pintarIdeas() {
+    var ideas = [], n = panelesDe(estado.pv);
+    function idea(titulo, nota, cambios) {
+      var cfg = con(cambios), s = simula(cfg);
+      ideas.push({ titulo: titulo, nota: nota, cambios: cambios, ahorro: r.total - s.total, s: s, inversion: M.inversion(D, cfg, precios) - M.inversion(D, estado, precios) });
     }
-    resumir();
+    if (estado.potencia > 8) idea('Bajar la potencia a 8 kW', 'Sólo si el maxímetro de enero y febrero no pasa de 8.', { potencia: 8 });
+    if (!estado.flexible) idea('Calentar el agua a mediodía', 'Se cambia en el horario de la aerotermia.', { flexible: true });
+    if (estado.coche > 0 && estado.carga !== 'sol') idea('Cargar el coche con sol', 'De 12 a 17 h, si está en casa.', { carga: 'sol' });
+    if (estado.escala > 0.65) idea('Gastar un 10 % menos', 'Bajar la consigna, cerrar persianas de noche, apagar.', { escala: Math.round(estado.escala * 90) / 100 });
+    if (n + 5 <= 50) idea('Poner 5 paneles más', 'Casi todo lo que añaden se vierte a la red.', { pv: pvDe(n + 5) });
+    if (estado.bateria + 10 <= 20) idea(estado.bateria ? 'Sumar 10 kWh de batería' : 'Poner una batería de 10 kWh', '', { bateria: estado.bateria + 10 });
+
+    ideas.forEach(function (i) {
+      i.plazo = i.ahorro > 0.5 ? i.inversion / i.ahorro : Infinity;
+      if (i.inversion > 0) {
+        i.nota = 'Cuesta ' + eur(i.inversion) + (isFinite(i.plazo) ? ' y se paga en ' + num(i.plazo) + ' años. ' : ' y no se paga. ') +
+          (i.cambios.bateria && i.ahorro > 0 ? 'Suele tener 10 de garantía: compensaría a menos de ' + eur(i.ahorro) + ' el kWh instalado.' : i.nota);
+      }
+    });
+    var cont = id('ideas');
+    cont.innerHTML = '';
+    [['Sin gastar nada', ideas.filter(function (i) { return i.inversion <= 0; })], ['Con inversión', ideas.filter(function (i) { return i.inversion > 0; })]].forEach(function (g) {
+      if (!g[1].length) return;
+      var h = document.createElement('h3'); h.textContent = g[0]; cont.appendChild(h);
+      g[1].sort(function (a, b) { return a.plazo - b.plazo || b.ahorro - a.ahorro; }).forEach(function (i) {
+        var div = document.createElement('div');
+        div.className = 'idea';
+        div.innerHTML = '<strong>' + i.titulo + '</strong><span class="ahorro' + (i.ahorro < -0.5 ? ' peor' : '') + '">' +
+          (Math.abs(i.ahorro) < 0.5 ? 'igual' : (i.ahorro > 0 ? '−' : '+') + eur(Math.abs(i.ahorro))) + '</span><p>' + i.nota + '</p>';
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = 'Probar'; b.setAttribute('aria-label', 'Probar: ' + i.titulo);
+        b.addEventListener('click', function () { Object.assign(estado, i.cambios); cambiar(); });
+        div.appendChild(b); cont.appendChild(div);
+      });
+    });
   }
 
-  // --- Arranque -----------------------------------------------------------
-  id('subtitulo').textContent = D.meta.lugar + ' · ' + num(KWP, 2) + ' kWp de placas · aerotermia · tarifa Naturgy "Por Uso" · año ' + D.meta.anio;
-  id('aviso-datos').innerHTML = (D.meta.fuente === 'real'
-    ? 'Consumo y producción de cada día <strong>medidos</strong> por SolarEdge. El reparto por horas es modelado. '
-    : 'Perfiles <strong>sintéticos</strong> calibrados con las facturas. No son lecturas del contador. ') +
-    '<a href="' + REPO + '/blob/main/docs/OVERVIEW.md">Cómo funciona el modelo</a>';
-  pintarPeriodos();
-  pintar();
-  pintarPalancas();
-  pintarValidacion();
-  pintarFuentes();
-  pintarMetodo();
-  pintarContraste();
-
-  // En el móvil los controles tapan el resultado: el total va siempre abajo.
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (e) {
-      id('barra-fija').classList.toggle('visible', !e[0].isIntersecting);
-    }).observe(id('tarjeta-factura'));
+  // --- Tarifas -----------------------------------------------------------------------------------------
+  function pintarTarifas() {
+    var filas = Object.keys(D.tarifas).map(function (t) {
+      return { t: t, total: simula(con({ tarifa: t, precio: t === 'naturgy' ? estado.precio : null, excedente: t === 'naturgy' ? estado.excedente : null })).total };
+    }).sort(function (a, b) { return a.total - b.total; });
+    var max = Math.max.apply(null, filas.map(function (f) { return f.total; }));
+    id('titulo-tarifas').textContent = filas[0].t === 'naturgy' ? 'Vuestra tarifa es la más barata' : 'Con esto, sale mejor otra tarifa';
+    var cont = id('tarifas');
+    cont.innerHTML = '';
+    filas.forEach(function (f, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'tarifa'; b.setAttribute('aria-pressed', f.t === estado.tarifa);
+      b.innerHTML = '<span>' + TARIFAS[f.t] + '<b>' + eur(f.total) + (i ? ' (+' + num(f.total - filas[0].total) + ')' : '') + '</b></span><i style="width:' + f.total / max * 100 + '%"></i>';
+      b.addEventListener('click', function () { estado.tarifa = f.t; cambiar(); });
+      cont.appendChild(b);
+    });
+    id('nota-tarifas').textContent = 'Tocad una para usarla en toda la página. En las otras dos se pierde la batería virtual' +
+      (D.tarifas.pvpc && D.tarifas.pvpc.excedente_estimado ? ', y lo que paga el PVPC por verter está estimado.' : '.');
   }
 
-  var anchoPrevio = window.innerWidth;
-  window.addEventListener('resize', function () {
-    if (window.innerWidth === anchoPrevio) return;  // en el móvil, la barra del navegador cambia sólo el alto
-    anchoPrevio = window.innerWidth;
-    graficoMeses(ultimo);
-    graficoDia(ultimo);
+  // --- Rentabilidad de lo que se ha puesto ------------------------------------------------------------------
+  function pintarRenta() {
+    var gasto = M.inversion(D, estado, precios);
+    id('rentabilidad').hidden = gasto <= 0;
+    if (gasto <= 0) return;
+    var sin = simula(con({ pv: Math.min(estado.pv, KWP), bateria: 0 })), ahorro = sin.total - r.total;
+    var acumulado = [-gasto], pago = null;
+    for (var a = 1; a <= ANIOS; a++) {
+      var este = ahorro * Math.pow(1 + precios.subida / 100, a - 1), previo = acumulado[a - 1];
+      acumulado.push(previo + este);
+      if (pago === null && previo < 0 && previo + este >= 0) pago = a - 1 + -previo / este;
+    }
+    var fin = acumulado[ANIOS];
+    id('titulo-renta').textContent = pago === null ? 'Lo que habéis puesto no se paga en ' + ANIOS + ' años' : 'Lo que habéis puesto se paga en ' + num(pago) + ' años';
+    id('entrada-renta').textContent = 'Cuesta ' + eur(gasto) + ' y ahorra ' + eur(ahorro) + ' el primer año. A los ' + ANIOS + ' años ' +
+      (fin >= 0 ? 'os deja ' + eur(fin) : 'aún faltan ' + eur(-fin)) + (estado.bateria ? ', si la batería aguanta tanto: suelen garantizarse 10.' : '.');
+    G.renta(id('grafico-renta'), acumulado, pago);
+  }
+
+  // --- CSV del contador -----------------------------------------------------------------------------------------
+  function usarLectura(lectura, nuevo) {
+    D = window.ContadorCasa.aplicar(ORIGINAL, lectura);
+    var dias = Math.round(lectura.horas / 24), kCompra = 0, kModelo = 0, antes = M.simular(ORIGINAL, HOY).serie.compra;
+    lectura.compra.forEach(function (v, i) { if (v !== null) { kCompra += v / 1000; kModelo += antes[i] / 1000; } });
+    id('estado-csv').className = '';
+    id('estado-csv').textContent = 'Usando ' + num(dias) + ' días de vuestro contador. En ellos comprasteis ' + kwh(kCompra) + '; el modelo decía ' + kwh(kModelo) + '.' +
+      (lectura.conVertido ? '' : ' El archivo no trae lo que vertéis, así que eso sigue estimado.');
+    id('quitar-csv').hidden = false;
+    if (nuevo) guardar(CLAVE_CSV, lectura);
+  }
+  id('csv').addEventListener('change', function () {
+    var archivo = this.files[0], campo = this;
+    if (!archivo) return;
+    archivo.text().then(function (texto) {
+      usarLectura(window.ContadorCasa.leer(texto), true);
+      cambiar();
+    }).catch(function (e) {
+      id('estado-csv').className = 'error';
+      id('estado-csv').textContent = e.message;
+    }).then(function () { campo.value = ''; });
   });
+  id('quitar-csv').addEventListener('click', function () {
+    D = ORIGINAL;
+    try { localStorage.removeItem(CLAVE_CSV); } catch (e) { /* sin almacenamiento */ }
+    this.hidden = true;
+    id('estado-csv').textContent = 'Quitado. Vuelve la estimación del modelo.';
+    cambiar();
+  });
+
+  id('fuentes').innerHTML = ORIGINAL.fuentes.map(function (f) {
+    return '<div><span>' + f.concepto + ': ' + f.valor + '</span><em class="' + f.tipo + '">' + f.tipo + '</em><small>' + f.fuente + '</small></div>';
+  }).join('');
+  id('limites').innerHTML = ORIGINAL.validacion.map(function (v) {
+    return v.dato + ': el modelo dice ' + kwh(v.modelo) + ' y vosotros tenéis apuntados unos ' + num(v.real) + '. Es lo que falla al estimar las horas.';
+  }).slice(0, 1).concat([
+    'El gasto de enero a junio es el del dueño anterior. El primer año entero vuestro se cierra en julio de 2027.',
+    'Falta ver en la factura si los 0,138 €/kWh y los 54 € al mes ya llevan impuestos. Si no los llevan, activad el interruptor de la factura.',
+    'Trabaja con medias de una hora: no ve los picos de minutos que hacen saltar la luz.',
+    'La batería guarda todo lo que sobra y suelta todo lo que falta, con 5 kW de máximo. No juega con los precios.'
+  ]).map(function (t) { return '<li>' + t + '</li>'; }).join('');
+
+  // --- Pintarlo todo ---------------------------------------------------------------------------------------------------
+  function pintar() {
+    r = simula(estado);
+    base = simula(Object.assign({}, HOY, { impuestos: estado.impuestos }));
+    pintarMandos(); pintarTotal(); pintarDia(); pintarAzulejos(); pintarFlujo(); pintarMeses(); pintarIdeas(); pintarTarifas(); pintarRenta();
+  }
+  var pendiente = false;
+  function cambiar() {
+    guardar(CLAVE, { estado: estado, precios: precios });
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(function () { pendiente = false; pintar(); });
+  }
+
+  var lecturaGuardada = leer(CLAVE_CSV);
+  if (lecturaGuardada && lecturaGuardada.compra && lecturaGuardada.compra.length === 8760) usarLectura(lecturaGuardada, false);
+  pintar();
+
+  // En el móvil los mandos quedan lejos de la cifra: va siempre abajo.
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (e) { id('fija').classList.toggle('visible', !e[0].isIntersecting); }).observe(id('total'));
+  }
+  var ancho = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth === ancho) return;  // en el móvil, la barra del navegador cambia sólo el alto
+    ancho = window.innerWidth;
+    pintarDia(); pintarFlujo(); pintarMeses(); pintarRenta();
+  });
+
+  // Al entrar, el sol sube hasta el mediodía.
+  if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { hora = 6; pintarDia(); correr(14); }
 })();

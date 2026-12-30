@@ -30,6 +30,7 @@ FECHA_MUDANZA = "2026-07-01"
 # 10 kW de placas (confirmado por Javi). Orientación e inclinación no están
 # verificadas: se supone sur y 30 grados, lo habitual en vivienda.
 POTENCIA_PICO_KWP = 10.62  # dato real de SolarEdge (10,62 kWp)
+PANELES = 26  # uno por optimizador
 INCLINACION_GRADOS = 30.0
 AZIMUT_GRADOS = 0.0  # 0 = sur
 ALBEDO = 0.20
@@ -51,8 +52,6 @@ CONSUMO_BASE_KWH_DIA = 1.5        # nevera, standby, luz, TV (supuesto)
 ACS_KWH_DIA = 1.7                 # agua caliente con aerotermia (supuesto)
 COCINA_KWH_DIA = 1.3              # cocina y horno, día laborable (supuesto)
 COCINA_KWH_DIA_FINDE = 2.1
-COP_ACS = 2.6
-COP_CALEFACCION = 2.9
 PERDIDA_TERMICA_KW_K = 0.376      # W/K de la envolvente; ajustada a 1.250 kWh en enero
 TEMP_BASE_CALEFACCION = 18.0      # grados de consigna media (supuesto)
 
@@ -119,6 +118,20 @@ TERMINO_POTENCIA_EUR_MES = 54.0  # 10 kW contratados (análisis de septiembre de
 # puede simular. Lo que no se sabe es el pico real: falta mirar el maxímetro.
 TERMINO_POTENCIA_EUR_KW_MES = TERMINO_POTENCIA_EUR_MES / POTENCIA_CONTRATADA_KW
 
+# Impuestos de la factura: el eléctrico va primero y el IVA encima de todo.
+IMPUESTO_ELECTRICO = 0.0511269632
+IVA = 0.21
+FACTOR_IMPUESTOS = (1.0 + IMPUESTO_ELECTRICO) * (1.0 + IVA)
+
+# --- Coche eléctrico ---------------------------------------------------------
+COCHE_KWH_100KM = 18.0  # en el enchufe, con las pérdidas de carga (supuesto)
+# Cuándo se enchufa: parte del gasto diario que entra en cada hora del reloj.
+COCHE_CARGA = {
+    "noche": [0.0] + [1.0 / 6.0] * 6 + [0.0] * 17,        # programado de 1 a 7 h
+    "sol": [0.0] * 12 + [0.2] * 5 + [0.0] * 7,            # de 12 a 17 h
+    "llegada": [0.0] * 19 + [0.45, 0.35, 0.20] + [0.0] * 2,  # al volver, a las 19 h
+}
+
 # --- Batería física ----------------------------------------------------------
 BATERIA_PRECIO_EUR_KWH = 420.0   # instalada, IVA incluido (supuesto)
 BATERIA_RENDIMIENTO = 0.90       # ida y vuelta
@@ -128,26 +141,17 @@ BATERIA_POTENCIA_KW = 5.0        # límite de carga/descarga (supuesto)
 AMPLIACION_PV_EUR_KWP = 900.0    # supuesto
 
 FUENTES = [
-    ("Consumo de verano", "~220 kWh/mes", "factura", "Facturas de Naturgy, verano 2026"),
-    ("Consumo de invierno", "~1.250 kWh/mes", "factura", "Facturas de Naturgy, dic-feb"),
-    ("Potencia contratada", "10 kW (P1 y P2)", "factura", "Factura Naturgy"),
-    ("Término de potencia", "~54 EUR/mes", "factura", "Análisis del 11/09/2026"),
-    ("Precio de la energía", "0,138153 EUR/kWh plano", "factura", 'Tarifa "Por Uso"'),
-    ("Excedentes", "0,06 EUR/kWh + batería virtual", "factura", "Tarifa Por Uso"),
-    ("Saldo de la batería virtual", "paga toda la factura, caduca a los 5 años", "factura",
-     "Condiciones de la Batería Virtual de Naturgy"),
-    ("Placas", "10,62 kWp", "medido", "SolarEdge, sitio 1778147"),
-    ("Vertido en verano", "~1.000 kWh/mes", "medido", "Portal de SolarEdge"),
-    ("Contador de consumo", "medido por SolarEdge", "medido", "Sitio 1778147, desde 2020"),
-    ("Mudanza", "1 de julio de 2026", "medido", "Javi, 30/12/2026"),
-    ("Demanda máxima en verano", "~5,4 kW a mediodía", "medido", "Captura del inversor, 12/09/2026"),
-    ("Aerotermia", "calefacción + ACS", "medido", "Confirmado por Javi"),
-    ("PVPC de 2026", "8.759 horas", "medido", "API de Red Eléctrica"),
-    ("Excedente en el PVPC", "PVPC menos la parte fija", "supuesto", "Falta descargar el mercado diario"),
-    ("Reparto dentro del día", "forma modelada", "supuesto", "Falta la curva horaria de SolarEdge"),
-    ("Impuestos", "sin añadir", "supuesto", "Falta ver si 0,138 y 54 EUR/mes ya llevan IVA"),
-    ("Orientación e inclinación", "sur, 30 grados", "supuesto", "Sin verificar"),
-    ("Pérdida térmica de la casa", "0,376 kW/K", "supuesto", "Ajustada a los 1.250 kWh de enero"),
-    ("Batería física", "420 EUR/kWh, 90 % ida y vuelta", "supuesto", "Precio de mercado"),
-    ("Ampliación de placas", "900 EUR/kWp", "supuesto", "Precio de mercado"),
+    ("Consumo y producción de cada día", "340 días de 2026", "medido", "Contador e inversor de SolarEdge"),
+    ("Placas", "10,62 kWp, 26 paneles", "medido", "SolarEdge"),
+    ("Precio de la energía", "0,138153 €/kWh a cualquier hora", "factura", "Naturgy Por Uso"),
+    ("Excedente", "0,06 €/kWh con batería virtual", "factura", "Naturgy Por Uso"),
+    ("Término de potencia", "54 €/mes por 10 kW", "factura", "Análisis de septiembre de 2026"),
+    ("PVPC", "8.759 horas de 2026", "medido", "Red Eléctrica"),
+    ("A qué hora se gasta", "forma modelada", "supuesto", "Se quita cargando el CSV del contador"),
+    ("Orientación de las placas", "sur, 30 grados", "supuesto", "Sin verificar"),
+    ("Excedente en el PVPC", "el PVPC menos su parte fija", "supuesto", "Falta descargar el mercado diario"),
+    ("Discriminación horaria", "0,250 / 0,180 / 0,125 €/kWh", "supuesto", "Ejemplo de septiembre de 2026"),
+    ("Batería física", "420 €/kWh instalada", "supuesto", "Se cambia en los controles"),
+    ("Más placas", "900 €/kWp", "supuesto", "Se cambia en los controles"),
+    ("Coche eléctrico", "18 kWh cada 100 km", "supuesto", "Con las pérdidas de carga"),
 ]

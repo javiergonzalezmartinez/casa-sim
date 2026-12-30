@@ -1,6 +1,6 @@
 # Cómo funciona el modelo
 
-Todo se calcula para un año de 8.760 horas. No hay datos de satélite ni servicios externos: la física está escrita a mano y el nivel lo fijan los totales diarios medidos. Las secciones 1 y 2 describen el modelo sintético, del que hoy sólo se usa la forma de cada día.
+Todo se calcula para un año de 8.760 horas. No hay datos de satélite ni servicios externos: la física está escrita a mano y el nivel lo fijan los totales diarios medidos. Las secciones 1 y 2 describen el modelo físico, del que hoy sólo se usa la forma de cada día.
 
 ## 1. Demanda
 
@@ -39,7 +39,14 @@ Despacho voraz hora a hora: carga todo el excedente hasta llenar y descarga todo
 - Con batería virtual, lo que pasa del tope queda como saldo y descuenta las facturas siguientes enteras, término de potencia incluido ([condiciones de Naturgy](https://www.naturgy.es/files/Condiciones_BV.pdf)). Sin ella, se pierde.
 - El término de potencia son 5,4 €/mes por kW contratado: 54 €/mes con 10 kW.
 
-## 5. Datos reales (desde diciembre de 2026)
+## 5. Coche eléctrico, impuestos y rentabilidad
+
+- **Coche:** 18 kWh cada 100 km en el enchufe, el mismo gasto todos los días. Carga de 1 a 7 h, de 12 a 17 h o desde las 19 h.
+- **Impuestos:** el eléctrico (5,11 %) y encima el IVA (21 %), sobre lo que se paga cada mes. Van apagados hasta saber si los precios de la factura ya los llevan.
+- **Rentabilidad:** lo que cuesta lo añadido contra lo que baja la factura, con las mismas cargas y una subida anual de la luz que se elige. No cuenta que la batería se degrade ni que haya que cambiarla.
+- **Mejor combinación:** prueba 0, 5, 10 y 15 paneles más, 0 a 15 kWh de batería, las tres tarifas y las tres formas de cargar el coche, y se queda con lo que menos cuesta en 15 años.
+
+## 6. Datos reales (desde diciembre de 2026)
 
 `datos/diario_2026.json` trae el consumo y la producción **diarios** medidos por el contador y el inversor de SolarEdge (sitio 1778147). Los baja `herramientas/sincronizar.py` con la API v2, que necesita OAuth y rota el `refresh_token` en cada llamada. `casa_sim/reales.py` los reparte por horas en `datos/reales.json`.
 
@@ -49,21 +56,11 @@ Despacho voraz hora a hora: carga todo el excedente hasta llenar y descarga todo
 - La familia se mudó el **1 de julio de 2026**. De ahí en adelante el consumo es suyo (5.421 kWh en 182 días medidos); antes, el histórico es del dueño anterior.
 - Del 11 al 21 de junio la producción medida es la mitad de la normal (~34 kWh al día en vez de ~62). Puede que uno de los dos inversores estuviera parado o sin comunicar.
 
-## 6. Validación
+## 7. Validación
 
-**Los totales.** El modelo sintético del principio, contra lo que mide el contador:
+Los totales de cada día son medidos, así que compararlos no dice nada. Lo que hay que comprobar es a qué hora se gasta.
 
-| Dato | Modelo sintético | Medido | Error |
-|---|---|---|---|
-| Consumo en enero | 1.239 kWh | 1.783 kWh | −30,5 % |
-| Consumo en julio | 232 kWh | 1.081 kWh | −78,5 % |
-| Consumo en diciembre | 1.209 kWh | 1.305 kWh | −7,4 % |
-| Consumo del año | 6.948 kWh | 11.541 kWh | −39,8 % |
-| Producción del año | 12.086 kWh | 12.059 kWh | +0,2 % |
-
-La producción acertaba; el consumo se quedaba corto, sobre todo en verano: los ~220 kWh de julio que teníamos anotados eran la energía **facturada** de la red, no lo que gasta la casa.
-
-**El reparto por horas.** Esos 220 kWh sí sirven para comprobar a qué hora se gasta, porque comprar o no comprar depende de eso:
+Para eso sirven los kWh que factura Naturgy, porque comprar o no comprar depende de la hora:
 
 | Julio | Modelo | Anotado | Error |
 |---|---|---|---|
@@ -80,17 +77,17 @@ El modelo compra de más porque multiplica todas las cargas por igual para llega
 
 La factura se mueve un 5 % y ninguna conclusión cambia: con cualquiera de las tres, la batería tarda más de 24 años en pagarse y la discriminación horaria sale más cara.
 
-## 7. Limitaciones
+## 8. Limitaciones
 
-- El reparto dentro del día es modelado. Se arregla con la curva horaria de SolarEdge.
-- **Impuestos.** El modelo no añade ninguno. Si los 0,138 €/kWh y los 54 €/mes van sin IVA ni impuesto eléctrico, la factura real es cerca de un 27 % mayor.
+- El reparto dentro del día es modelado, salvo que se cargue el CSV del contador en la web.
+- Son medias de una hora: no se ven los picos de minutos.
+- No se sabe si los 0,138 €/kWh y los 54 €/mes llevan impuestos. Si no los llevan, la factura real es cerca de un 27 % mayor.
 - La potencia contratada se trata como proporcional (5,4 €/kW al mes). El modelo no sabe si 8 kW bastan: eso lo dice el maxímetro.
 - El precio del excedente en el PVPC es una estimación mientras no esté `datos/mercado_2026.json`.
 - No modela el arranque de la aerotermia ni el consumo de standby del inversor.
-- No incluye coche eléctrico. Si llega, es una carga nueva de 2.500-3.500 kWh/año y cambia el resultado de la batería.
 - El saldo de la batería virtual caduca a los cinco años y se pierde al cambiar de comercializadora. El modelo no llega a acumular tanto.
 
-## 8. Comparador de tarifas
+## 9. Comparador de tarifas
 
 Además de la tarifa plana de Naturgy, el modelo calcula qué pasaría con:
 
@@ -101,10 +98,9 @@ Resultado con sus curvas: Naturgy 1.147 €/año, 2.0TD 1.416 € y PVPC 1.536 �
 
 **Cuánto paga el PVPC por el excedente.** No paga el precio PVPC, que lleva dentro los peajes y cargos, sino el del mercado. Esa serie todavía no está descargada, así que se estima quitando al PVPC la parte fija de cada periodo: el percentil 1 del año, que da 0,093 €/kWh en punta, 0,026 en llano y 0 en valle. Sale un excedente medio de 0,058 €/kWh, algo alto, a favor del PVPC. Incluso pagándolo a precio PVPC completo, que no ocurre, Naturgy seguiría siendo 259 €/año más barata.
 
-## 9. Lo siguiente
+## 10. Lo siguiente
 
 1. Bajar la curva horaria de SolarEdge y quitar la forma modelada.
 2. Mirar en la factura si los precios llevan impuestos, y en i-de el maxímetro de enero y febrero.
 3. Repetir `python3 -m casa_sim precios` para tener el mercado diario y quitar la estimación del excedente.
-4. Añadir el coche eléctrico como carga configurable.
-5. Comparar también con ofertas indexadas del mercado libre, si aparece una serie pública fiable.
+4. Comparar también con ofertas indexadas del mercado libre, si aparece una serie pública fiable.

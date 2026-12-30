@@ -6,7 +6,6 @@
 | `reales.json` | Esos totales repartidos por horas. Es lo que lee el modelo | `sincronizar.py` o `python3 -m casa_sim reconstruir` |
 | `pvpc_2026.json` | PVPC hora a hora, en €/kWh | `python3 -m casa_sim precios` |
 | `mercado_2026.json` | Mercado diario hora a hora: lo que vale el excedente en el PVPC. **Falta** | la misma orden |
-| `ejemplo_export.csv` | Muestra del CSV que entiende el importador | a mano |
 
 Después de cambiar cualquiera de ellos hay que regenerar la web con `python3 -m casa_sim demo`.
 
@@ -33,15 +32,15 @@ python3 -m casa_sim precios
 
 Sale de la API pública de Red Eléctrica, sin clave, y escribe las dos series. Sin la del mercado, el modelo estima el precio del excedente. Red Eléctrica bloquea algunos servidores en la nube: si da error, prueba desde el ordenador de casa.
 
-## CSV
+## El CSV del contador
 
-```bash
-python3 -m casa_sim importar datos/mi_export.csv
-```
+No va en el repositorio: se carga en la web, en «Metedle los datos de vuestro contador», y se queda en ese navegador. `docs/contador.js` entiende los tres formatos habituales de las distribuidoras, por el nombre de las columnas:
 
-Vale para el CSV del portal de SolarEdge (*Dashboard → Charts → Export*). Busca solo la columna de fecha y la de potencia o energía, y acepta separador `,` o `;`, fechas ISO o `dd/mm/aaaa` y decimales con coma o con punto. Sólo resume: no cambia el modelo.
+- `CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO`
+- `CUPS;Fecha;Hora;Consumo_kWh;Metodo_obtencion`, que no trae el vertido
+- `CUPS;FECHA-HORA;INV / VER;CONSUMO Wh;GENERACION Wh`, el de i-DE, por horas o por cuartos
 
-La curva de la distribuidora (i-de) también se lee, pero ojo: con placas, ese contador sólo ve lo que se **compra** a la red, no lo que gasta la casa. No sirve como consumo; sirve para contrastar la compra, que es lo que hace la web.
+Con placas, ese contador sólo ve lo que cruza la red. El gasto de la casa sale de sumarle lo que dieron las placas y restarle lo vertido.
 
 ## Dónde se cambia
 
