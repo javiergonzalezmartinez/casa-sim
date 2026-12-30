@@ -225,3 +225,11 @@ footer p { max-width: 1240px; margin: 0 auto; padding: 20px 20px 100px; color: v
   .fija { left: auto; right: 24px; gap: 20px; } footer p { padding: 22px 32px 40px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+.tabla-resumen { overflow-x: auto; }
+.tabla-resumen table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tabla-resumen th, .tabla-resumen td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--linea); }
+.tabla-resumen thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--tenue); }
+.tabla-resumen tbody th { font-weight: 600; }
+.tabla-resumen td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-resumen thead th:not(:first-child) { text-align: right; }

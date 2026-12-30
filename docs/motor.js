@@ -51,7 +51,8 @@
     var eta = Math.sqrt(RENDIMIENTO);
     var serie = {
       casa: new Float32Array(HORAS), coche: new Float32Array(HORAS), pv: new Float32Array(HORAS),
-      compra: new Float32Array(HORAS), vertido: new Float32Array(HORAS), soc: new Float32Array(HORAS)
+      compra: new Float32Array(HORAS), vertido: new Float32Array(HORAS), soc: new Float32Array(HORAS),
+      precio: new Float32Array(HORAS), excedente: new Float32Array(HORAS)
     };
     var soc = 0, descargadaWh = 0, saldo = 0, i = 0, pasadas = 0, picoRed = 0;
     var tot = { consumo: 0, produccion: 0, compra: 0, vertido: 0, coste: 0, excedente: 0, descuento: 0, pagado: 0 };
@@ -78,6 +79,8 @@
         if (compra > cfg.potencia * 1000) pasadas++;
         serie.casa[i] = casa; serie.coche[i] = coche; serie.pv[i] = pv;
         serie.compra[i] = compra; serie.vertido[i] = vertido; serie.soc[i] = soc;
+        serie.precio[i] = precioHora(datos, cfg.tarifa, i, precioFijo);
+        serie.excedente[i] = precioExcedente(t, i, excedenteFijo);
         mes.consumo += (casa + coche) / 1000;
         mes.produccion += pv / 1000;
         mes.compra += compra / 1000;

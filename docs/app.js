@@ -334,6 +334,56 @@
   id('grafico-meses').addEventListener('click', elegirMes);
   id('grafico-meses').addEventListener('keydown', elegirMes);
 
+  // --- Resumen por días, semanas y meses -----------------------------------------------------
+  var modoResumen = 'semana';
+  segmentos(id('modo-resumen'), { dia: 'Día', semana: 'Semana', mes: 'Mes' }, function () { return modoResumen; },
+    function (k) { modoResumen = k; marcarSegmento(id('modo-resumen'), k); pintarResumen(); });
+
+  function totalesDia(d) {
+    var desde = d * 24, t = { consumo: 0, placas: 0, compra: 0, vertido: 0, coste: 0, cobrado: 0 };
+    for (var i = desde; i < desde + 24; i++) {
+      t.consumo += (r.serie.casa[i] + r.serie.coche[i]) / 1000;
+      t.placas += r.serie.pv[i] / 1000;
+      t.compra += r.serie.compra[i] / 1000;
+      t.vertido += r.serie.vertido[i] / 1000;
+      t.coste += r.serie.compra[i] / 1000 * r.serie.precio[i];
+      t.cobrado += r.serie.vertido[i] / 1000 * r.serie.excedente[i];
+    }
+    t.autoconsumo = Math.max(0, t.placas - t.vertido);
+    return t;
+  }
+
+  function pintarResumen() {
+    var desde, hasta, etiqueta;
+    if (modoResumen === 'dia') { desde = dia; hasta = dia; etiqueta = 'El ' + nombreDia(dia); }
+    else if (modoResumen === 'semana') {
+      desde = dia - dia % 7; hasta = Math.min(desde + 6, 364);
+      etiqueta = 'Del ' + nombreDia(desde) + ' al ' + nombreDia(hasta);
+    } else {
+      desde = 0; for (var m = 0; m < mesElegido; m++) desde += M.DIAS[m];
+      hasta = desde + M.DIAS[mesElegido] - 1; etiqueta = mayuscula(MESES[mesElegido]);
+    }
+    var suma = { consumo: 0, placas: 0, compra: 0, vertido: 0, coste: 0, cobrado: 0, autoconsumo: 0 }, n = 0;
+    for (var d = desde; d <= hasta; d++) { var t = totalesDia(d); n++; Object.keys(suma).forEach(function (k) { suma[k] += t[k]; }); }
+    var filas = [
+      ['Consumo de la casa', suma.consumo, false],
+      ['Lo que dan las placas', suma.placas, false],
+      ['Compra a la red', suma.compra, false],
+      ['Vertido a la red', suma.vertido, false],
+      ['Autoconsumo', suma.autoconsumo, false],
+      ['Coste de la compra', suma.coste, true],
+      ['Lo que os pagan por verter', suma.cobrado, true]
+    ];
+    id('tabla-resumen').innerHTML = '<table><thead><tr><th scope="col">' + etiqueta + '</th><th scope="col">En total</th><th scope="col">Al día</th></tr></thead><tbody>' +
+      filas.map(function (f) {
+        return '<tr><th scope="row">' + f[0] + '</th><td>' + (f[2] ? eur(f[1]) : kwh(f[1])) + '</td><td>' + (f[2] ? eur(f[1] / n) : kwh(f[1] / n)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    id('lectura-resumen').innerHTML = '<strong>' + etiqueta + '.</strong> Se gastan ' + kwh(suma.consumo) + ', las placas dan ' + kwh(suma.placas) +
+      ' y se compran ' + kwh(suma.compra) + '. La compra cuesta ' + eur(suma.coste) + (suma.cobrado > 0 ? ' y por verter os pagan ' + eur(suma.cobrado) + '.' : '.');
+    id('nota-resumen').textContent = n === 1 ? 'La columna "al día" y el total son lo mismo cuando el periodo es un día.'
+      : 'La columna "al día" es el total entre ' + n + ' días. Sin impuestos ni término de potencia: eso va en la cifra grande de arriba.';
+  }
+
   // --- Ideas ---------------------------------------------------------------------------------------
   function pintarIdeas() {
     var ideas = [], n = panelesDe(estado.pv);
@@ -458,7 +508,7 @@
   function pintar() {
     r = simula(estado);
     base = simula(Object.assign({}, HOY, { impuestos: estado.impuestos }));
-    pintarMandos(); pintarTotal(); pintarDia(); pintarAzulejos(); pintarFlujo(); pintarMeses(); pintarIdeas(); pintarTarifas(); pintarRenta();
+    pintarMandos(); pintarTotal(); pintarDia(); pintarAzulejos(); pintarFlujo(); pintarMeses(); pintarResumen(); pintarIdeas(); pintarTarifas(); pintarRenta();
   }
   var pendiente = false;
   function cambiar() {
