@@ -2,6 +2,8 @@
 
 Simulación hora a hora de una casa con **10 kWp de placas, aerotermia y batería virtual**: cuánto autoconsume, cuánto vierte a la red y qué pasaría si añadiera una batería, más placas o cambiara de tarifa.
 
+Simulación hora a hora de una casa con **10 kWp de placas, aerotermia y batería virtual**: cuánto autoconsume, cuánto vierte a la red y qué pasaría si añadiera una batería, más placas o cambiara de tarifa.
+
 **[Abrir la demo](https://javiergonzalezmartinez.github.io/casa-sim/)** · Python 3.9+, sin dependencias, sin servicios externos.
 
 ![Captura de la demo](docs/img/captura.png)
@@ -60,7 +62,7 @@ Es lo primero que dice la web y conviene repetirlo aquí.
 - La forma horaria del consumo y de la producción. Sale de un modelo físico (grados-día, COP de la aerotermia, geometría solar para la latitud de Talavera) ajustado a esos cuatro datos, no de lecturas del contador.
 - Orientación e inclinación de las placas (sur, 30°), precio de la batería y de ampliar placas.
 
-Cuando lleguen los datos reales se sustituyen sin tocar el modelo: ver `datos/LEEME.md`. El importador de CSV ya funciona (SolarEdge o la curva de la distribuidora); el cliente de la API v2 está escrito pero sin probar, porque la v1 de SolarEdge se apagó el 3 de noviembre de 2026 y hace falta una credencial OAuth nueva.
+**Ya localizado, pendiente de conectar.** La instalación está en SolarEdge como sitio **1778147**: 10,62 kWp, 2 inversores, 26 optimizadores y contador de producción **y** consumo, con histórico desde 2020. La API v1 se apagó el 3 de noviembre de 2026 y la v2 pide una aplicación OAuth, así que mientras llega la credencial el modelo trabaja con 10 kWp y perfiles sintéticos. Cuando lleguen los datos reales se sustituyen sin tocar el modelo: ver `datos/LEEME.md`. El importador de CSV ya funciona con exports de SolarEdge o de la distribuidora.
 
 ## Estructura
 
