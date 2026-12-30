@@ -22,3 +22,5 @@ jobs:
         run: python -m casa_sim demo --docs /tmp/docs && test -s /tmp/docs/datos.js
       - name: El motor del navegador da lo mismo que Python
         run: python -m casa_sim demo && node tests/motor.test.js
+      - name: Lector del CSV del contador
+        run: node tests/contador.test.js

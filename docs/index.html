@@ -2,171 +2,178 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Gemelo digital de la casa · placas, aerotermia y tarifa</title>
-<meta name="claude:search" content="Simulador hora a hora de una casa con placas solares y aerotermia. Se mueven placas, batería, tarifa, potencia contratada y consumo, y se ve la factura del año, los meses y el día tipo. Calculadora de autoconsumo y batería virtual.">
+<title>Gemelo digital de la casa</title>
+<meta name="claude:search" content="Simulador de una casa con placas solares y aerotermia, con un dibujo animado que enseña la energía hora a hora. Se prueban placas, batería, coche eléctrico, potencia y tarifa, y se ve la factura del año, el panel de los 365 días en azulejos y lo que tarda en pagarse cada cosa.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Simulación hora a hora de una casa con 10,62 kWp de placas y aerotermia: autoconsumo, batería virtual y qué pasaría con una batería, más placas, menos potencia u otra tarifa.">
-<link rel="stylesheet" href="estilos.css?v=3">
+<meta name="description" content="Una casa con placas y aerotermia, hora a hora: qué produce, qué gasta, qué paga y qué cambiaría con una batería, un coche eléctrico u otra tarifa.">
+<link rel="stylesheet" href="estilos.css?v=4">
 </head>
 <body>
 
-<header class="cabecera">
-  <div class="interior">
-    <div>
-      <h1>Gemelo digital de la casa</h1>
-      <p id="subtitulo">Cargando…</p>
-    </div>
-    <div class="aviso" id="aviso-datos"></div>
-  </div>
-</header>
-
 <main>
-  <section class="kpis" id="kpis"></section>
-
-  <section class="tarjeta" id="tarjeta-periodos"></section>
-
-  <div class="dos-columnas">
-    <aside class="panel">
-      <h2>Qué quieres probar</h2>
-      <div class="presets" id="presets"></div>
-
-      <div class="campo">
-        <label for="pv">Placas <output id="pv-out"></output></label>
-        <input type="range" id="pv" min="0" max="20" step="0.02">
+  <section class="taller" aria-label="La casa y los escenarios">
+    <div class="vista">
+      <div class="escena" id="escena">
+        <h1>Gemelo digital de la casa</h1>
       </div>
+      <div class="friso" aria-hidden="true"></div>
 
-      <div class="campo">
-        <label for="bateria">Batería física <output id="bateria-out"></output></label>
-        <input type="range" id="bateria" min="0" max="20" step="1">
-        <div class="pista">Capacidad nominal. El modelo usa el 90&nbsp;% y pierde un 10&nbsp;% entre cargar y descargar.</div>
-      </div>
-
-      <div class="campo">
-        <label for="potencia">Potencia contratada <output id="potencia-out"></output></label>
-        <input type="range" id="potencia" min="3" max="10" step="0.5">
-        <div class="pista" id="pista-potencia"></div>
-      </div>
-
-      <div class="campo">
-        <label for="tarifa">Tarifa</label>
-        <select id="tarifa"></select>
-      </div>
-
-      <div class="campo">
-        <label for="precio">Precio de la energía <output id="precio-out"></output></label>
-        <input type="range" id="precio" min="0.06" max="0.30" step="0.0005">
-        <div class="pista" id="pista-precio"></div>
-      </div>
-
-      <div class="campo">
-        <label for="escala">Consumo de la casa <output id="escala-out"></output></label>
-        <input type="range" id="escala" min="0.6" max="1.4" step="0.02">
-        <div class="pista">100 % es lo que midió el contador en 2026.</div>
-      </div>
-
-      <div class="interruptor">
-        <input type="checkbox" id="flexible">
-        <label for="flexible">Calentar el agua a mediodía (12-17 h)</label>
-      </div>
-
-      <p class="nota" id="nota-modelo"></p>
-    </aside>
-
-    <section>
-      <div class="tarjeta" id="tarjeta-factura">
-        <div class="factura-grande">
-          <span class="cifra" id="total-cifra">—</span>
-          <span class="unidad">al año, energía + potencia</span>
-          <span class="delta" id="total-delta"></span>
+      <div class="dia">
+        <div class="fecha">
+          <button type="button" class="redondo" id="dia-antes" aria-label="Día anterior">‹</button>
+          <strong id="dia-nombre"></strong>
+          <button type="button" class="redondo" id="dia-despues" aria-label="Día siguiente">›</button>
+          <button type="button" class="reproducir" id="reproducir">Ver el día</button>
         </div>
-        <div class="barra-composicion" id="composicion"></div>
-        <div class="leyenda" id="leyenda-composicion"></div>
-      </div>
-
-      <div class="tarjeta">
-        <h2>Mes a mes</h2>
-        <p class="sub">Lo que producen las placas contra lo que gasta la casa. Toca un mes para ver su factura y su día tipo.</p>
-        <div class="grafico" id="grafico-meses"></div>
+        <p class="lectura" id="lectura"></p>
+        <div class="grafico-dia">
+          <div id="grafico-dia"></div>
+          <input type="range" id="hora" min="0" max="23.75" step="0.25" aria-label="Hora del día">
+        </div>
         <div class="leyenda">
-          <span><i class="c-auto"></i>Autoconsumo</span>
-          <span><i class="c-vertido"></i>Vertido a la red</span>
-          <span><i class="c-consumo linea"></i>Consumo de la casa</span>
+          <span><i class="k-sol"></i>placas</span><span><i class="k-casa"></i>casa</span><span><i class="k-red"></i>compra a la red</span>
         </div>
-        <div class="detalle-mes" id="detalle-mes" aria-live="polite"></div>
+        <div class="fichas" id="dias-tipo"></div>
+      </div>
+    </div>
+
+    <div class="mandos">
+      <div class="total" id="total">
+        <p class="cifra"><strong id="total-cifra"></strong> <span>de luz al año</span></p>
+        <p class="cambio" id="total-cambio"></p>
+        <div class="reparto" id="reparto" aria-hidden="true"></div>
+        <ul class="partes" id="partes"></ul>
+        <label class="interruptor"><input type="checkbox" id="impuestos" role="switch"><span>Sumar IVA e impuesto eléctrico</span></label>
+      </div>
+
+      <h2>Probad cambios en la casa</h2>
+      <div class="opciones">
+        <div class="opcion">
+          <label for="pv">Placas</label><output id="pv-valor"></output>
+          <input type="range" id="pv" min="0" max="50" step="1">
+        </div>
+        <div class="opcion">
+          <label for="bateria">Batería física</label><output id="bateria-valor"></output>
+          <input type="range" id="bateria" min="0" max="20" step="1">
+        </div>
+        <div class="opcion">
+          <label for="coche">Coche eléctrico</label><output id="coche-valor"></output>
+          <input type="range" id="coche" min="0" max="30000" step="1000">
+          <div class="segmentos" id="carga" role="group" aria-label="Cuándo se carga el coche" hidden></div>
+        </div>
+        <div class="opcion">
+          <label for="potencia">Potencia contratada</label><output id="potencia-valor"></output>
+          <input type="range" id="potencia" min="3" max="10" step="0.5">
+          <p class="nota" id="potencia-nota"></p>
+        </div>
+        <div class="opcion">
+          <label for="escala">Gasto de la casa</label><output id="escala-valor"></output>
+          <input type="range" id="escala" min="0.6" max="1.4" step="0.05">
+        </div>
+        <label class="interruptor"><input type="checkbox" id="flexible" role="switch"><span>Calentar el agua a mediodía</span></label>
         <details>
-          <summary>Ver los doce meses en tabla</summary>
-          <div class="desliza" id="tabla-meses"></div>
+          <summary>Precios que usa</summary>
+          <div class="opcion"><label for="precio">Luz de vuestra tarifa</label><output id="precio-valor"></output><input type="range" id="precio" min="0.06" max="0.3" step="0.001"></div>
+          <div class="opcion"><label for="excedente">Lo que os pagan por verter</label><output id="excedente-valor"></output><input type="range" id="excedente" min="0" max="0.12" step="0.005"></div>
+          <div class="opcion"><label for="precio-bateria">Batería instalada</label><output id="precio-bateria-valor"></output><input type="range" id="precio-bateria" min="100" max="800" step="10"></div>
+          <div class="opcion"><label for="precio-placas">Placas instaladas</label><output id="precio-placas-valor"></output><input type="range" id="precio-placas" min="400" max="2000" step="50"></div>
+          <div class="opcion"><label for="subida">Lo que sube la luz cada año</label><output id="subida-valor"></output><input type="range" id="subida" min="-5" max="10" step="0.5"></div>
         </details>
       </div>
+      <div class="acciones">
+        <button type="button" class="principal" id="buscar">Buscar la mejor combinación</button>
+        <button type="button" class="secundario" id="volver">Volver a la casa de hoy</button>
+      </div>
+      <div class="hallazgo" id="hallazgo" role="status" hidden></div>
+    </div>
+  </section>
 
-      <div class="tarjeta">
-        <h2 id="titulo-dia">Día tipo</h2>
-        <p class="sub">Media de todos los días del mes, en hora de reloj. Pasa el dedo por el gráfico para leer cada hora.</p>
-        <div class="grafico" id="grafico-dia"></div>
-        <div class="lectura" id="lectura-dia"></div>
-        <div class="leyenda">
-          <span><i class="c-sol linea"></i>Producción</span>
-          <span><i class="c-consumo linea"></i>Consumo</span>
-          <span><i class="c-compra linea"></i>Compra a la red</span>
+  <section class="banda">
+    <div class="ancho">
+      <h2 id="titulo-anio"></h2>
+      <p class="entrada">Cada azulejo es un día de 2026. Cuanto más amarillo, más dieron las placas; cuanto más azul, más gastó la casa. Tocad uno para verlo.</p>
+      <div class="azulejos" id="azulejos"></div>
+      <div class="pie-azulejos">
+        <p id="lectura-azulejo"></p>
+        <button type="button" class="secundario" id="ir-al-dia">Ver ese día en la casa</button>
+      </div>
+      <p class="nota">Los días con un punto no tienen medida completa y están estimados.</p>
+    </div>
+  </section>
+
+  <section class="ancho pareja">
+    <div>
+      <h2 id="titulo-flujo"></h2>
+      <p class="entrada">De dónde sale y adónde va la energía de un año, en kWh.</p>
+      <div class="grafico" id="grafico-flujo"></div>
+    </div>
+    <div>
+      <div class="titulo-con-mando">
+        <h2>Mes a mes</h2>
+        <div class="segmentos" id="modo-meses" role="group" aria-label="Qué enseña el gráfico"></div>
+      </div>
+      <p class="entrada" id="lectura-mes"></p>
+      <div class="grafico" id="grafico-meses"></div>
+      <div class="leyenda" id="leyenda-meses"></div>
+    </div>
+  </section>
+
+  <section class="banda">
+    <div class="ancho pareja">
+      <div>
+        <h2>Qué compensa hacer</h2>
+        <p class="entrada">Lo que cambia la factura del año con cada idea, sobre lo que tengáis puesto ahora en los mandos.</p>
+        <div id="ideas"></div>
+      </div>
+      <div>
+        <h2 id="titulo-tarifas"></h2>
+        <p class="entrada">La misma casa y los mismos mandos con cada tarifa.</p>
+        <div id="tarifas"></div>
+        <p class="nota" id="nota-tarifas"></p>
+        <div id="rentabilidad" hidden>
+          <h2 id="titulo-renta"></h2>
+          <p class="entrada" id="entrada-renta"></p>
+          <div class="grafico" id="grafico-renta"></div>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="tarjeta">
-        <h2>Comparador de tarifas</h2>
-        <p class="sub">Lo que pagaríais al año en cada tarifa con lo que tengáis puesto en los controles: mismo consumo, mismas placas y misma potencia.</p>
-        <div id="comparador"></div>
-        <p class="sub" id="nota-comparador"></p>
-      </div>
-
-      <div class="tarjeta">
-        <h2>Qué mueve la factura</h2>
-        <p class="sub">Cada palanca por separado, medida desde tu casa de hoy. No depende de los controles.</p>
-        <div id="palancas"></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="tarjeta">
-    <h2>El modelo contra la realidad</h2>
-    <p class="sub">Los totales de cada día son medidos. Lo que pone el modelo es a qué hora se gastan, y eso sólo se puede contrastar con lo que cruza el contador.</p>
-    <div id="validacion-reparto"></div>
+  <section class="ancho">
+    <h2>Metedle los datos de vuestro contador</h2>
+    <p class="entrada">Los totales de cada día son medidos, pero a qué hora se gasta es una estimación. El CSV horario de vuestra distribuidora la sustituye por lo que pasó de verdad. El archivo se lee en este navegador y no se envía a ningún sitio.</p>
+    <div class="contador">
+      <label class="archivo"><input type="file" id="csv" accept=".csv,text/csv,text/plain"><span>Elegir el CSV</span></label>
+      <button type="button" class="secundario" id="quitar-csv" hidden>Quitarlo</button>
+      <p id="estado-csv" role="status"></p>
+    </div>
     <details>
-      <summary>Cuánto fallaba el modelo sintético del principio</summary>
-      <p class="sub">Se queda aquí a propósito: enseña cuánto se equivocaba una estimación hecha con cuatro datos y por qué hacía falta el dato medido.</p>
-      <div id="validacion"></div>
+      <summary>Cómo sacarlo de i-de</summary>
+      <p>Entrad en i-de.es desde un ordenador, abrid la consulta de consumos o la de autoconsumo, elegid 2026 por horas y usad la opción de descargar en CSV. Si os deja elegir, coged el que trae también lo que vertéis.</p>
     </details>
-  </section>
-
-  <section class="tarjeta">
-    <h2>Contrastar con tu contador</h2>
-    <p class="sub">Apunta los kWh de cada factura, o los del portal de i-de. Ese contador sólo ve lo que <strong>compras a la red</strong>, no todo lo que gasta la casa, así que se compara con la compra del modelo. Se guarda en este navegador.</p>
-    <div id="contraste"></div>
-    <p class="sub" id="contraste-resumen"></p>
-  </section>
-
-  <section class="tarjeta">
-    <h2>Qué es real y qué es supuesto</h2>
-    <p class="sub">Todo lo que entra en el modelo, con su procedencia.</p>
-    <div id="fuentes"></div>
-  </section>
-
-  <section class="tarjeta">
-    <h2>Cómo se calcula</h2>
-    <ul class="lista-metodo" id="metodo"></ul>
+    <details>
+      <summary>De dónde sale cada número</summary>
+      <div id="fuentes"></div>
+    </details>
+    <details>
+      <summary>Qué no sabe el simulador</summary>
+      <ul id="limites"></ul>
+    </details>
   </section>
 </main>
 
 <footer>
-  Gemelo digital de la casa · modelo abierto, sin dependencias ·
-  <a href="https://github.com/javiergonzalezmartinez/casa-sim">código en GitHub</a>
+  <div class="friso" aria-hidden="true"></div>
+  <p><a href="https://github.com/javiergonzalezmartinez/casa-sim">Código</a> y <a href="https://github.com/javiergonzalezmartinez/casa-sim/blob/main/docs/OVERVIEW.md">cómo funciona el modelo</a>. Se calcula todo en el navegador.</p>
 </footer>
 
-<div class="barra-fija" id="barra-fija" aria-hidden="true">
-  <strong id="fija-total"></strong><span>al año</span><span class="delta" id="fija-delta"></span>
-</div>
+<div class="fija" id="fija" aria-hidden="true"><strong id="fija-total"></strong><span id="fija-cambio"></span></div>
 
-<script src="datos.js?v=3"></script>
-<script src="motor.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="datos.js?v=4"></script>
+<script src="motor.js?v=4"></script>
+<script src="contador.js?v=4"></script>
+<script src="escena.js?v=4"></script>
+<script src="graficos.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

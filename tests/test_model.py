@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from casa_sim import model
+from casa_sim import model, params
 
 
 class TestModelo(unittest.TestCase):
@@ -37,13 +37,6 @@ class TestModelo(unittest.TestCase):
         ahorros = [p["ahorro_eur"] for p in palancas]
         self.assertEqual(ahorros, sorted(ahorros, reverse=True))
 
-    def test_validacion_compara_sintetico_con_medido(self):
-        filas = model.validacion()
-        self.assertGreaterEqual(len(filas), 3)
-        enero = [f for f in filas if f["dato"] == "Consumo en enero"][0]
-        # El modelo sintético se quedaba corto: el error tiene que ser negativo.
-        self.assertLess(enero["error_pct"], 0)
-
     def test_los_datos_reales_se_usan_cuando_existen(self):
         from casa_sim import reales
         datos = reales.cargar()
@@ -77,11 +70,24 @@ class TestModelo(unittest.TestCase):
         with self.assertRaises(TypeError):
             model.simular(bateria=10)
 
-    def test_validacion_sin_datos_reales(self):
+    def test_validacion(self):
+        filas = model.validacion()
+        self.assertEqual([f["dato"] for f in filas], ["Compra a la red en julio", "Vertido en julio"])
         with mock.patch.object(model, "_reales", return_value=None):
-            filas = model.validacion()
-            self.assertEqual(model.validacion_reparto(), [])
-        self.assertEqual(len(filas), 5)
+            self.assertEqual(model.validacion(), [])
+
+    def test_el_coche_suma_lo_que_gasta(self):
+        r = model.simular(coche_km=10000.0)
+        self.assertAlmostEqual(r["consumo_kwh"] - self.base["consumo_kwh"], 1800.0, delta=1.0)
+        sol = model.simular(coche_km=10000.0, coche_carga="sol")
+        self.assertLess(sol["coste_total_eur"], r["coste_total_eur"])
+        for pesos in params.COCHE_CARGA.values():
+            self.assertEqual(len(pesos), 24)
+            self.assertAlmostEqual(sum(pesos), 1.0)
+
+    def test_impuestos(self):
+        r = model.simular(impuestos=True)
+        self.assertAlmostEqual(r["coste_total_eur"] / self.base["coste_total_eur"], 1.2719, places=3)
 
     def test_pvpc_sin_precios_avisa_en_vez_de_caer_en_naturgy(self):
         with mock.patch.object(model, "tarifa_pvpc", return_value=None):
@@ -94,7 +100,8 @@ class TestModelo(unittest.TestCase):
         self.assertEqual(len(datos["consumo_flex_w"]), 8760)
         self.assertEqual(len(datos["pv_w_por_kwp"]), 8760)
         self.assertIn("naturgy", datos["tarifas"])
-        self.assertIn("kpis_base", datos)
+        self.assertGreater(len(datos["paridad"]), 8)
+        self.assertEqual(len(datos["medidos"]), 365)
 
 
 if __name__ == "__main__":
