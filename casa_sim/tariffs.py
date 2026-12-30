@@ -14,6 +14,10 @@ def _tarifa(tarifa):
 def precio_hora_eur_kwh(tarifa, hora_del_ano):
     """Precio de la energía comprada en una hora concreta."""
     tarifa = _tarifa(tarifa)
+    serie = tarifa.get("precios_serie")
+    if serie:
+        valor = serie[hora_del_ano % len(serie)]
+        return valor if valor else tarifa.get("precio_medio", 0.15)
     if tarifa.get("precios_horarios") is None:
         return tarifa["precio_kwh"]
     precios = tarifa["precios_horarios"]
@@ -47,7 +51,12 @@ def factura_anual(compra_w, vertido_w, tarifa, termino_potencia_eur_mes=None):
         coste = 0.0
         for h in range(indice, indice + horas):
             coste += compra_w[h] / 1000.0 * precio_hora_eur_kwh(tarifa, h)
-        valor_exc = vertido_kwh * precio_exc
+        if tarifa.get("excedente_horario"):
+            valor_exc = 0.0
+            for h in range(indice, indice + horas):
+                valor_exc += vertido_w[h] / 1000.0 * precio_hora_eur_kwh(tarifa, h)
+        else:
+            valor_exc = vertido_kwh * precio_exc
         neto_mes = coste - valor_exc
 
         if tarifa["bateria_virtual"]:
