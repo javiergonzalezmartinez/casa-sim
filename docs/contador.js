@@ -106,8 +106,9 @@
       // de sobra, o un vertido mayor que la producción: son huecos, no medidas.
       var vertido = lectura.conVertido ? lectura.vertido[i] : null;
       if (vertido !== null && diasSinVertido[Math.floor(i / 24)]) vertido = null;
-      // Donde i-DE no sirve manda el medidor del inversor, si tiene esa hora.
-      if (medidor && medidor.compra[i] !== null && (compra === null || vertido === null)) {
+      // El archivo del medidor sólo trae los días que i-DE publica mal o no ha
+      // publicado: donde tiene esa hora, manda el medidor.
+      if (medidor && medidor.compra[i] !== null) {
         compra = medidor.compra[i];
         vertido = medidor.vertido[i];
         delMedidor++;
