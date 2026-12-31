@@ -566,9 +566,13 @@
   }
 
   /* Un aviso abierto del inversor (hoy, el optimizador que no comunica). Se
-     quita solo: cuando SolarEdge lo cierra, avisos.json llega vacío. */
+     quita solo: cuando SolarEdge lo cierra, avisos.json llega vacío. Si la
+     lista cambia, se repinta: la página ya no se queda con el aviso de cuando
+     se abrió. */
   function pintarAvisos(lista) {
-    if (!lista.length || id('aviso-inversor')) return;
+    var previo = id('aviso-inversor');
+    if (previo) previo.parentNode.removeChild(previo);
+    if (!lista.length) return;
     var a = lista[0];
     var p = document.createElement('p');
     p.className = 'nota';
@@ -579,24 +583,60 @@
     id('lectura').parentNode.insertBefore(p, id('lectura').nextSibling);
   }
 
+  /* "07:45 del 31 de diciembre", a partir de la marca ISO del archivo. */
+  function marca(iso) {
+    var s = String(iso || '');
+    if (s.length < 16) return s;
+    return s.slice(11, 16) + ' del ' + fechaLarga(s.slice(0, 10));
+  }
+
+  /* Aviso dentro de la franja: refresco fallido o dato parado. */
+  function estadoHoy(texto) {
+    var p = id('hoy-estado');
+    if (!texto) { if (p) p.parentNode.removeChild(p); return; }
+    if (!p) {
+      var sec = id('hoy');
+      if (!sec) return;
+      p = document.createElement('p');
+      p.className = 'nota';
+      p.id = 'hoy-estado';
+      sec.appendChild(p);
+    }
+    p.textContent = texto;
+  }
+
   /* Las últimas 24 horas cada cuarto de hora, del medidor de red. Sólo se
      enseña si el archivo es reciente: si no, sería un dato viejo con cara de
      directo. */
+  var hoyPintado = false;
   function pintarUltimas24(d) {
+    var previa = id('hoy') || id('hoy-parado');
+    if (previa) previa.parentNode.removeChild(previa);
     if (!d.valores || d.valores.length < 8 || !d.actualizado) return;
     var cuando = new Date(d.actualizado);
     if (isNaN(cuando.getTime())) return;
-    if ((Date.now() - cuando.getTime()) / 3600000 > 6) return;
+    if ((Date.now() - cuando.getTime()) / 3600000 > 6) {
+      if (!hoyPintado) return;   // al abrir, sin datos frescos no se enseña nada
+      var parado = document.createElement('p');
+      parado.className = 'nota';
+      parado.id = 'hoy-parado';
+      parado.textContent = 'El medidor no publica nada nuevo desde las ' + marca(d.actualizado) +
+        '. La franja de las últimas 24 horas vuelve en cuanto lleguen datos.';
+      id('resumen').parentNode.insertBefore(parado, id('resumen'));
+      return;
+    }
     var sec = document.createElement('section');
     sec.className = 'ancho';
     sec.id = 'hoy';
-    var hhmm = ('0' + cuando.getHours()).slice(-2) + ':' + ('0' + cuando.getMinutes()).slice(-2);
     sec.innerHTML = '<h2>Cómo va hoy, cada cuarto de hora</h2>' +
       '<p class="entrada" id="lectura-hoy"></p>' +
       '<div class="grafico" id="grafico-hoy"></div>' +
       '<div class="leyenda"><span><i class="k-casa"></i>casa</span><span><i class="k-red"></i>compra a la red</span><span><i class="k-auto"></i>vertido a la red</span><span><i class="k-sol"></i>placas</span></div>' +
-      '<p class="nota">Del medidor de red del inversor, que apunta lo que entra y sale por el contador cada quince minutos. Última lectura: ' + hhmm + ' del ' + fechaLarga(d.actualizado.slice(0, 10)) + '.</p>';
+      '<p class="nota">Del medidor de red del inversor, que apunta lo que entra y sale por el contador cada quince minutos. ' +
+        '<strong>Datos hasta</strong> las ' + marca(d.hasta || d.actualizado) + ' &middot; ' +
+        '<strong>Actualizado</strong> a las ' + marca(d.actualizado) + '.</p>';
     id('resumen').parentNode.insertBefore(sec, id('resumen'));
+    hoyPintado = true;
     var suma = { compra: 0, vertido: 0, consumo: 0, placas: 0 }, max = 1;
     d.valores.forEach(function (f) {
       ['compra', 'vertido', 'consumo', 'placas'].forEach(function (k) {
@@ -646,15 +686,37 @@
     cambiar();
   }).catch(function () { /* sin archivo: se queda la estimación del modelo */ });
 
-  // El aviso del inversor y la franja de las últimas 24 horas. Si no están, la
-  // página se queda como está.
-  fetch('datos/avisos.json').then(function (res) {
-    return res.ok ? res.json() : null;
-  }).then(function (d) { if (d) pintarAvisos(d.avisos || []); }).catch(function () { /* sin avisos */ });
-
-  fetch('datos/hoy.json').then(function (res) {
-    return res.ok ? res.json() : null;
-  }).then(function (d) { if (d) pintarUltimas24(d); }).catch(function () { /* sin franja */ });
+  // El aviso del inversor y la franja de las últimas 24 horas. La página es
+  // estática y estos dos archivos cambian cada hora: se vuelven a pedir al
+  // regresar a la pestaña, sin caché, para que una pestaña abierta no se quede
+  // con lo de cuando se abrió. Si la petición falla, se dice en la franja en
+  // vez de enseñar lo viejo como si fuera de ahora.
+  var ultimaCarga = 0, cargandoDatos = false;
+  function pedirJSON(archivo) {
+    return fetch(archivo, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error(archivo);
+      return res.json();
+    });
+  }
+  function refrescarDatos(forzado) {
+    if (cargandoDatos) return Promise.resolve();
+    if (!forzado && Date.now() - ultimaCarga < 60000) return Promise.resolve();
+    cargandoDatos = true;
+    var fallo = false;
+    return Promise.all([
+      pedirJSON('datos/avisos.json').then(function (d) { pintarAvisos(d.avisos || []); }).catch(function () { fallo = true; }),
+      pedirJSON('datos/hoy.json').then(function (d) { pintarUltimas24(d); }).catch(function () { fallo = true; })
+    ]).then(function () {
+      cargandoDatos = false;
+      ultimaCarga = Date.now();
+      if (fallo && id('hoy')) estadoHoy('No se ha podido comprobar si hay datos nuevos; lo que ves es la última lectura que llegó bien.');
+      else if (!fallo) estadoHoy('');
+    });
+  }
+  refrescarDatos(true);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') refrescarDatos(false);
+  });
 
   // En el móvil los mandos quedan lejos de la cifra: va siempre abajo.
   if ('IntersectionObserver' in window) {
