@@ -72,6 +72,10 @@ const medidor = { compra: compraMedidor, vertido: vertidoMedidor, horas: 24, con
 const sinMedidor = aplicar(D, soloContador), conMedidor = aplicar(D, soloContador, medidor);
 assert.strictEqual(sinMedidor.delMedidor, 0);
 assert.strictEqual(conMedidor.delMedidor, 24);
+// Aunque i-DE traiga el día entero, si el medidor tiene esas horas manda él:
+// el archivo del medidor sólo lleva los días en que i-DE no sirve.
+const diaEntero = { compra: compraDia.map((v) => (v === null ? 1000 : v)), vertido: new Array(8760).fill(500), horas: 8760, conVertido: true };
+assert.strictEqual(aplicar(D, diaEntero, medidor).delMedidor, 24);
 const hora = 195 * 24 + 13;
 const placas = D.pv_w_por_kwp[hora] * D.meta.kwp;
 assert.ok(Math.abs(conMedidor.consumo_w[hora] - Math.max(0, placas + 500 - 3000)) < 1e-6, conMedidor.consumo_w[hora]);
