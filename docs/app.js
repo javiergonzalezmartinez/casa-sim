@@ -504,6 +504,18 @@
   // los días con vertido imposible y los que aún no ha publicado.
   var MEDIDOR = null;
 
+  // Días distintos que aporta el medidor (no horas partidas por 24).
+  function diasDelMedidor() {
+    if (!MEDIDOR) return 0;
+    var dias = {}, n = 0;
+    for (var i = 0; i < 8760; i++) {
+      if (MEDIDOR.compra[i] === null) continue;
+      var d = Math.floor(i / 24);
+      if (!dias[d]) { dias[d] = 1; n++; }
+    }
+    return n;
+  }
+
   function usarLectura(lectura, nuevo) {
     D = window.ContadorCasa.aplicar(ORIGINAL, lectura, MEDIDOR);
     var dias = Math.round(lectura.horas / 24), kCompra = 0, kModelo = 0, antes = M.simular(ORIGINAL, HOY).serie.compra;
@@ -511,7 +523,7 @@
     id('estado-csv').className = '';
     id('estado-csv').textContent = 'Usando ' + num(dias) + ' días de vuestro contador. En ellos comprasteis ' + kwh(kCompra) + '; el modelo decía ' + kwh(kModelo) + '.' +
       (lectura.conVertido ? '' : ' El archivo no trae lo que vertéis, así que eso sigue estimado.') +
-      (D.delMedidor ? ' En ' + num(Math.round(D.delMedidor / 24)) + ' días manda el medidor del inversor, porque i-DE los publica mal o no los ha publicado: ' + num(D.delMedidor) + ' horas medidas.' : '');
+      (D.delMedidor ? ' En ' + num(diasDelMedidor()) + ' días manda el medidor del inversor, porque i-DE los publica mal o no los ha publicado: ' + num(D.delMedidor) + ' horas medidas.' : '');
     id('quitar-csv').hidden = false;
     if (nuevo) guardar(CLAVE_CSV, lectura);
   }
