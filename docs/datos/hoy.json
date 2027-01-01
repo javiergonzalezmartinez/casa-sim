@@ -1,37 +1,9 @@
 {
-"actualizado": "2027-01-01T19:00+01:00",
+"actualizado": "2027-01-01T20:00+01:00",
 "cada_minutos": 15,
-"desde": "2026-12-31T19:00:00",
-"hasta": "2027-01-01T18:45:00",
+"desde": "2026-12-31T20:00:00",
+"hasta": "2027-01-01T19:45:00",
 "valores": [
-{
-"t": "2026-12-31T19:00:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T19:15:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T19:30:00",
-"compra": 328.0,
-"vertido": 0.0,
-"consumo": 328.0,
-"placas": null
-},
-{
-"t": "2026-12-31T19:45:00",
-"compra": 168.0,
-"vertido": 0.0,
-"consumo": 168.0,
-"placas": null
-},
 {
 "t": "2026-12-31T20:00:00",
 "compra": 62.0,
@@ -674,6 +646,34 @@
 "compra": 98.0,
 "vertido": 0.0,
 "consumo": 98.0,
+"placas": null
+},
+{
+"t": "2027-01-01T19:00:00",
+"compra": 320.0,
+"vertido": 0.0,
+"consumo": 320.0,
+"placas": null
+},
+{
+"t": "2027-01-01T19:15:00",
+"compra": 75.0,
+"vertido": 0.0,
+"consumo": 75.0,
+"placas": null
+},
+{
+"t": "2027-01-01T19:30:00",
+"compra": 125.0,
+"vertido": 0.0,
+"consumo": 125.0,
+"placas": null
+},
+{
+"t": "2027-01-01T19:45:00",
+"compra": 336.0,
+"vertido": 0.0,
+"consumo": 336.0,
 "placas": null
 }
 ]
