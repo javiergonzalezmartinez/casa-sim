@@ -1,408 +1,9 @@
 {
-"actualizado": "2026-12-31T20:15+01:00",
+"actualizado": "2027-01-01T10:30+01:00",
 "cada_minutos": 15,
-"desde": "2026-12-30T20:15:00",
-"hasta": "2026-12-31T20:00:00",
+"desde": "2026-12-31T10:30:00",
+"hasta": "2027-01-01T10:15:00",
 "valores": [
-{
-"t": "2026-12-30T20:15:00",
-"compra": 199.0,
-"vertido": 0.0,
-"consumo": 199.0,
-"placas": null
-},
-{
-"t": "2026-12-30T20:30:00",
-"compra": 144.0,
-"vertido": 0.0,
-"consumo": 144.0,
-"placas": null
-},
-{
-"t": "2026-12-30T20:45:00",
-"compra": 79.0,
-"vertido": 0.0,
-"consumo": 79.0,
-"placas": null
-},
-{
-"t": "2026-12-30T21:00:00",
-"compra": 62.0,
-"vertido": 0.0,
-"consumo": 62.0,
-"placas": null
-},
-{
-"t": "2026-12-30T21:15:00",
-"compra": 55.0,
-"vertido": 0.0,
-"consumo": 55.0,
-"placas": null
-},
-{
-"t": "2026-12-30T21:30:00",
-"compra": 258.0,
-"vertido": 0.0,
-"consumo": 258.0,
-"placas": null
-},
-{
-"t": "2026-12-30T21:45:00",
-"compra": 66.0,
-"vertido": 0.0,
-"consumo": 66.0,
-"placas": null
-},
-{
-"t": "2026-12-30T22:00:00",
-"compra": 78.0,
-"vertido": 0.0,
-"consumo": 78.0,
-"placas": null
-},
-{
-"t": "2026-12-30T22:15:00",
-"compra": 70.0,
-"vertido": 0.0,
-"consumo": 70.0,
-"placas": null
-},
-{
-"t": "2026-12-30T22:30:00",
-"compra": 266.0,
-"vertido": 0.0,
-"consumo": 266.0,
-"placas": null
-},
-{
-"t": "2026-12-30T22:45:00",
-"compra": 66.0,
-"vertido": 0.0,
-"consumo": 66.0,
-"placas": null
-},
-{
-"t": "2026-12-30T23:00:00",
-"compra": 63.0,
-"vertido": 0.0,
-"consumo": 63.0,
-"placas": null
-},
-{
-"t": "2026-12-30T23:15:00",
-"compra": 70.0,
-"vertido": 0.0,
-"consumo": 70.0,
-"placas": null
-},
-{
-"t": "2026-12-30T23:30:00",
-"compra": 266.0,
-"vertido": 0.0,
-"consumo": 266.0,
-"placas": null
-},
-{
-"t": "2026-12-30T23:45:00",
-"compra": 94.0,
-"vertido": 0.0,
-"consumo": 94.0,
-"placas": null
-},
-{
-"t": "2026-12-31T00:00:00",
-"compra": 58.0,
-"vertido": 0.0,
-"consumo": 58.0,
-"placas": null
-},
-{
-"t": "2026-12-31T00:15:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T00:30:00",
-"compra": 289.0,
-"vertido": 0.0,
-"consumo": 289.0,
-"placas": null
-},
-{
-"t": "2026-12-31T00:45:00",
-"compra": 74.0,
-"vertido": 0.0,
-"consumo": 74.0,
-"placas": null
-},
-{
-"t": "2026-12-31T01:00:00",
-"compra": 74.0,
-"vertido": 0.0,
-"consumo": 74.0,
-"placas": null
-},
-{
-"t": "2026-12-31T01:15:00",
-"compra": 90.0,
-"vertido": 0.0,
-"consumo": 90.0,
-"placas": null
-},
-{
-"t": "2026-12-31T01:30:00",
-"compra": 254.0,
-"vertido": 0.0,
-"consumo": 254.0,
-"placas": null
-},
-{
-"t": "2026-12-31T01:45:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T02:00:00",
-"compra": 66.0,
-"vertido": 0.0,
-"consumo": 66.0,
-"placas": null
-},
-{
-"t": "2026-12-31T02:15:00",
-"compra": 211.0,
-"vertido": 0.0,
-"consumo": 211.0,
-"placas": null
-},
-{
-"t": "2026-12-31T02:30:00",
-"compra": 152.0,
-"vertido": 0.0,
-"consumo": 152.0,
-"placas": null
-},
-{
-"t": "2026-12-31T02:45:00",
-"compra": 55.0,
-"vertido": 0.0,
-"consumo": 55.0,
-"placas": null
-},
-{
-"t": "2026-12-31T03:00:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T03:15:00",
-"compra": 289.0,
-"vertido": 0.0,
-"consumo": 289.0,
-"placas": null
-},
-{
-"t": "2026-12-31T03:30:00",
-"compra": 74.0,
-"vertido": 0.0,
-"consumo": 74.0,
-"placas": null
-},
-{
-"t": "2026-12-31T03:45:00",
-"compra": 78.0,
-"vertido": 0.0,
-"consumo": 78.0,
-"placas": null
-},
-{
-"t": "2026-12-31T04:00:00",
-"compra": 223.0,
-"vertido": 0.0,
-"consumo": 223.0,
-"placas": null
-},
-{
-"t": "2026-12-31T04:15:00",
-"compra": 129.0,
-"vertido": 0.0,
-"consumo": 129.0,
-"placas": null
-},
-{
-"t": "2026-12-31T04:30:00",
-"compra": 58.0,
-"vertido": 0.0,
-"consumo": 58.0,
-"placas": null
-},
-{
-"t": "2026-12-31T04:45:00",
-"compra": 129.0,
-"vertido": 0.0,
-"consumo": 129.0,
-"placas": null
-},
-{
-"t": "2026-12-31T05:00:00",
-"compra": 258.0,
-"vertido": 0.0,
-"consumo": 258.0,
-"placas": null
-},
-{
-"t": "2026-12-31T05:15:00",
-"compra": 78.0,
-"vertido": 0.0,
-"consumo": 78.0,
-"placas": null
-},
-{
-"t": "2026-12-31T05:30:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 59.0,
-"placas": null
-},
-{
-"t": "2026-12-31T05:45:00",
-"compra": 289.0,
-"vertido": 0.0,
-"consumo": 289.0,
-"placas": null
-},
-{
-"t": "2026-12-31T06:00:00",
-"compra": 90.0,
-"vertido": 0.0,
-"consumo": 90.0,
-"placas": 0.0
-},
-{
-"t": "2026-12-31T06:15:00",
-"compra": 63.0,
-"vertido": 0.0,
-"consumo": 63.0,
-"placas": null
-},
-{
-"t": "2026-12-31T06:30:00",
-"compra": 160.0,
-"vertido": 0.0,
-"consumo": 160.0,
-"placas": null
-},
-{
-"t": "2026-12-31T06:45:00",
-"compra": 289.0,
-"vertido": 0.0,
-"consumo": 289.0,
-"placas": null
-},
-{
-"t": "2026-12-31T07:00:00",
-"compra": 55.0,
-"vertido": 0.0,
-"consumo": 55.0,
-"placas": null
-},
-{
-"t": "2026-12-31T07:15:00",
-"compra": 54.0,
-"vertido": 0.0,
-"consumo": 54.0,
-"placas": null
-},
-{
-"t": "2026-12-31T07:30:00",
-"compra": 258.0,
-"vertido": 0.0,
-"consumo": 258.0,
-"placas": null
-},
-{
-"t": "2026-12-31T07:45:00",
-"compra": 196.0,
-"vertido": 0.0,
-"consumo": 196.0,
-"placas": null
-},
-{
-"t": "2026-12-31T08:00:00",
-"compra": 70.0,
-"vertido": 0.0,
-"consumo": 70.0,
-"placas": null
-},
-{
-"t": "2026-12-31T08:15:00",
-"compra": 78.0,
-"vertido": 0.0,
-"consumo": 78.0,
-"placas": 0.0
-},
-{
-"t": "2026-12-31T08:30:00",
-"compra": 352.0,
-"vertido": 0.0,
-"consumo": 352.0,
-"placas": 0.0
-},
-{
-"t": "2026-12-31T08:45:00",
-"compra": 347.0,
-"vertido": 0.0,
-"consumo": 377.0,
-"placas": 30.0
-},
-{
-"t": "2026-12-31T09:00:00",
-"compra": 4.0,
-"vertido": 31.0,
-"consumo": 69.0,
-"placas": 96.0
-},
-{
-"t": "2026-12-31T09:15:00",
-"compra": 0.0,
-"vertido": 133.0,
-"consumo": 68.0,
-"placas": 201.0
-},
-{
-"t": "2026-12-31T09:30:00",
-"compra": 0.0,
-"vertido": 211.0,
-"consumo": 77.0,
-"placas": 288.0
-},
-{
-"t": "2026-12-31T09:45:00",
-"compra": 39.0,
-"vertido": 70.0,
-"consumo": 289.0,
-"placas": 320.0
-},
-{
-"t": "2026-12-31T10:00:00",
-"compra": 39.0,
-"vertido": 35.0,
-"consumo": 380.0,
-"placas": 376.0
-},
-{
-"t": "2026-12-31T10:15:00",
-"compra": 28.0,
-"vertido": 27.0,
-"consumo": 347.0,
-"placas": 346.0
-},
 {
 "t": "2026-12-31T10:30:00",
 "compra": 0.0,
@@ -675,6 +276,405 @@
 "vertido": 0.0,
 "consumo": 62.0,
 "placas": 0.0
+},
+{
+"t": "2026-12-31T20:15:00",
+"compra": 195.0,
+"vertido": 0.0,
+"consumo": 195.0,
+"placas": 0.0
+},
+{
+"t": "2026-12-31T20:30:00",
+"compra": 321.0,
+"vertido": 0.0,
+"consumo": 321.0,
+"placas": null
+},
+{
+"t": "2026-12-31T20:45:00",
+"compra": 179.0,
+"vertido": 0.0,
+"consumo": 179.0,
+"placas": null
+},
+{
+"t": "2026-12-31T21:00:00",
+"compra": 55.0,
+"vertido": 0.0,
+"consumo": 55.0,
+"placas": null
+},
+{
+"t": "2026-12-31T21:15:00",
+"compra": 117.0,
+"vertido": 0.0,
+"consumo": 117.0,
+"placas": null
+},
+{
+"t": "2026-12-31T21:30:00",
+"compra": 344.0,
+"vertido": 0.0,
+"consumo": 344.0,
+"placas": null
+},
+{
+"t": "2026-12-31T21:45:00",
+"compra": 320.0,
+"vertido": 0.0,
+"consumo": 320.0,
+"placas": null
+},
+{
+"t": "2026-12-31T22:00:00",
+"compra": 71.0,
+"vertido": 0.0,
+"consumo": 71.0,
+"placas": null
+},
+{
+"t": "2026-12-31T22:15:00",
+"compra": 66.0,
+"vertido": 0.0,
+"consumo": 66.0,
+"placas": null
+},
+{
+"t": "2026-12-31T22:30:00",
+"compra": 238.0,
+"vertido": 0.0,
+"consumo": 238.0,
+"placas": null
+},
+{
+"t": "2026-12-31T22:45:00",
+"compra": 250.0,
+"vertido": 0.0,
+"consumo": 250.0,
+"placas": null
+},
+{
+"t": "2026-12-31T23:00:00",
+"compra": 63.0,
+"vertido": 0.0,
+"consumo": 63.0,
+"placas": null
+},
+{
+"t": "2026-12-31T23:15:00",
+"compra": 199.0,
+"vertido": 0.0,
+"consumo": 199.0,
+"placas": null
+},
+{
+"t": "2026-12-31T23:30:00",
+"compra": 336.0,
+"vertido": 0.0,
+"consumo": 336.0,
+"placas": null
+},
+{
+"t": "2026-12-31T23:45:00",
+"compra": 344.0,
+"vertido": 0.0,
+"consumo": 344.0,
+"placas": null
+},
+{
+"t": "2027-01-01T00:00:00",
+"compra": 312.0,
+"vertido": 0.0,
+"consumo": 312.0,
+"placas": null
+},
+{
+"t": "2027-01-01T00:15:00",
+"compra": 67.0,
+"vertido": 0.0,
+"consumo": 67.0,
+"placas": null
+},
+{
+"t": "2027-01-01T00:30:00",
+"compra": 74.0,
+"vertido": 0.0,
+"consumo": 74.0,
+"placas": null
+},
+{
+"t": "2027-01-01T00:45:00",
+"compra": 258.0,
+"vertido": 0.0,
+"consumo": 258.0,
+"placas": null
+},
+{
+"t": "2027-01-01T01:00:00",
+"compra": 355.0,
+"vertido": 0.0,
+"consumo": 355.0,
+"placas": null
+},
+{
+"t": "2027-01-01T01:15:00",
+"compra": 356.0,
+"vertido": 0.0,
+"consumo": 356.0,
+"placas": null
+},
+{
+"t": "2027-01-01T01:30:00",
+"compra": 351.0,
+"vertido": 0.0,
+"consumo": 351.0,
+"placas": null
+},
+{
+"t": "2027-01-01T01:45:00",
+"compra": 129.0,
+"vertido": 0.0,
+"consumo": 129.0,
+"placas": null
+},
+{
+"t": "2027-01-01T02:00:00",
+"compra": 59.0,
+"vertido": 0.0,
+"consumo": 59.0,
+"placas": null
+},
+{
+"t": "2027-01-01T02:15:00",
+"compra": 136.0,
+"vertido": 0.0,
+"consumo": 136.0,
+"placas": null
+},
+{
+"t": "2027-01-01T02:30:00",
+"compra": 368.0,
+"vertido": 0.0,
+"consumo": 368.0,
+"placas": null
+},
+{
+"t": "2027-01-01T02:45:00",
+"compra": 332.0,
+"vertido": 0.0,
+"consumo": 332.0,
+"placas": null
+},
+{
+"t": "2027-01-01T03:00:00",
+"compra": 347.0,
+"vertido": 0.0,
+"consumo": 347.0,
+"placas": null
+},
+{
+"t": "2027-01-01T03:15:00",
+"compra": 348.0,
+"vertido": 0.0,
+"consumo": 348.0,
+"placas": null
+},
+{
+"t": "2027-01-01T03:30:00",
+"compra": 234.0,
+"vertido": 0.0,
+"consumo": 234.0,
+"placas": null
+},
+{
+"t": "2027-01-01T03:45:00",
+"compra": 67.0,
+"vertido": 0.0,
+"consumo": 67.0,
+"placas": null
+},
+{
+"t": "2027-01-01T04:00:00",
+"compra": 66.0,
+"vertido": 0.0,
+"consumo": 66.0,
+"placas": null
+},
+{
+"t": "2027-01-01T04:15:00",
+"compra": 297.0,
+"vertido": 0.0,
+"consumo": 297.0,
+"placas": null
+},
+{
+"t": "2027-01-01T04:30:00",
+"compra": 344.0,
+"vertido": 0.0,
+"consumo": 344.0,
+"placas": null
+},
+{
+"t": "2027-01-01T04:45:00",
+"compra": 355.0,
+"vertido": 0.0,
+"consumo": 355.0,
+"placas": null
+},
+{
+"t": "2027-01-01T05:00:00",
+"compra": 375.0,
+"vertido": 0.0,
+"consumo": 375.0,
+"placas": null
+},
+{
+"t": "2027-01-01T05:15:00",
+"compra": 371.0,
+"vertido": 0.0,
+"consumo": 371.0,
+"placas": null
+},
+{
+"t": "2027-01-01T05:30:00",
+"compra": 67.0,
+"vertido": 0.0,
+"consumo": 67.0,
+"placas": null
+},
+{
+"t": "2027-01-01T05:45:00",
+"compra": 179.0,
+"vertido": 0.0,
+"consumo": 179.0,
+"placas": null
+},
+{
+"t": "2027-01-01T06:00:00",
+"compra": 351.0,
+"vertido": 0.0,
+"consumo": 351.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-01T06:15:00",
+"compra": 356.0,
+"vertido": 0.0,
+"consumo": 356.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-01T06:30:00",
+"compra": 359.0,
+"vertido": 0.0,
+"consumo": 359.0,
+"placas": null
+},
+{
+"t": "2027-01-01T06:45:00",
+"compra": 375.0,
+"vertido": 0.0,
+"consumo": 375.0,
+"placas": null
+},
+{
+"t": "2027-01-01T07:00:00",
+"compra": 371.0,
+"vertido": 0.0,
+"consumo": 371.0,
+"placas": null
+},
+{
+"t": "2027-01-01T07:15:00",
+"compra": 363.0,
+"vertido": 0.0,
+"consumo": 363.0,
+"placas": null
+},
+{
+"t": "2027-01-01T07:30:00",
+"compra": 360.0,
+"vertido": 0.0,
+"consumo": 360.0,
+"placas": null
+},
+{
+"t": "2027-01-01T07:45:00",
+"compra": 367.0,
+"vertido": 0.0,
+"consumo": 367.0,
+"placas": null
+},
+{
+"t": "2027-01-01T08:00:00",
+"compra": 371.0,
+"vertido": 0.0,
+"consumo": 371.0,
+"placas": null
+},
+{
+"t": "2027-01-01T08:15:00",
+"compra": 371.0,
+"vertido": 0.0,
+"consumo": 371.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-01T08:30:00",
+"compra": 371.0,
+"vertido": 0.0,
+"consumo": 372.0,
+"placas": 1.0
+},
+{
+"t": "2027-01-01T08:45:00",
+"compra": 35.0,
+"vertido": 0.0,
+"consumo": 70.0,
+"placas": 35.0
+},
+{
+"t": "2027-01-01T09:00:00",
+"compra": 0.0,
+"vertido": 74.0,
+"consumo": 67.0,
+"placas": 141.0
+},
+{
+"t": "2027-01-01T09:15:00",
+"compra": 184.0,
+"vertido": 15.0,
+"consumo": 403.0,
+"placas": 234.0
+},
+{
+"t": "2027-01-01T09:30:00",
+"compra": 59.0,
+"vertido": 0.0,
+"consumo": 383.0,
+"placas": 324.0
+},
+{
+"t": "2027-01-01T09:45:00",
+"compra": 3.0,
+"vertido": 12.0,
+"consumo": 375.0,
+"placas": 384.0
+},
+{
+"t": "2027-01-01T10:00:00",
+"compra": 63.0,
+"vertido": 43.0,
+"consumo": 455.0,
+"placas": 435.0
+},
+{
+"t": "2027-01-01T10:15:00",
+"compra": 43.0,
+"vertido": 113.0,
+"consumo": 409.0,
+"placas": 479.0
 }
 ]
 }
