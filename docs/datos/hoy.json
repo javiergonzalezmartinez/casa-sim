@@ -1,401 +1,9 @@
 {
-"actualizado": "2027-01-02T03:00+01:00",
+"actualizado": "2027-01-02T17:00+01:00",
 "cada_minutos": 15,
-"desde": "2027-01-01T03:00:00",
-"hasta": "2027-01-02T02:45:00",
+"desde": "2027-01-01T17:00:00",
+"hasta": "2027-01-02T16:45:00",
 "valores": [
-{
-"t": "2027-01-01T03:00:00",
-"compra": 347.0,
-"vertido": 0.0,
-"consumo": 347.0,
-"placas": null
-},
-{
-"t": "2027-01-01T03:15:00",
-"compra": 348.0,
-"vertido": 0.0,
-"consumo": 348.0,
-"placas": null
-},
-{
-"t": "2027-01-01T03:30:00",
-"compra": 234.0,
-"vertido": 0.0,
-"consumo": 234.0,
-"placas": null
-},
-{
-"t": "2027-01-01T03:45:00",
-"compra": 67.0,
-"vertido": 0.0,
-"consumo": 67.0,
-"placas": null
-},
-{
-"t": "2027-01-01T04:00:00",
-"compra": 66.0,
-"vertido": 0.0,
-"consumo": 66.0,
-"placas": null
-},
-{
-"t": "2027-01-01T04:15:00",
-"compra": 297.0,
-"vertido": 0.0,
-"consumo": 297.0,
-"placas": null
-},
-{
-"t": "2027-01-01T04:30:00",
-"compra": 344.0,
-"vertido": 0.0,
-"consumo": 344.0,
-"placas": null
-},
-{
-"t": "2027-01-01T04:45:00",
-"compra": 355.0,
-"vertido": 0.0,
-"consumo": 355.0,
-"placas": null
-},
-{
-"t": "2027-01-01T05:00:00",
-"compra": 375.0,
-"vertido": 0.0,
-"consumo": 375.0,
-"placas": null
-},
-{
-"t": "2027-01-01T05:15:00",
-"compra": 371.0,
-"vertido": 0.0,
-"consumo": 371.0,
-"placas": null
-},
-{
-"t": "2027-01-01T05:30:00",
-"compra": 67.0,
-"vertido": 0.0,
-"consumo": 67.0,
-"placas": null
-},
-{
-"t": "2027-01-01T05:45:00",
-"compra": 179.0,
-"vertido": 0.0,
-"consumo": 179.0,
-"placas": null
-},
-{
-"t": "2027-01-01T06:00:00",
-"compra": 351.0,
-"vertido": 0.0,
-"consumo": 351.0,
-"placas": 0.0
-},
-{
-"t": "2027-01-01T06:15:00",
-"compra": 356.0,
-"vertido": 0.0,
-"consumo": 356.0,
-"placas": 0.0
-},
-{
-"t": "2027-01-01T06:30:00",
-"compra": 359.0,
-"vertido": 0.0,
-"consumo": 359.0,
-"placas": null
-},
-{
-"t": "2027-01-01T06:45:00",
-"compra": 375.0,
-"vertido": 0.0,
-"consumo": 375.0,
-"placas": null
-},
-{
-"t": "2027-01-01T07:00:00",
-"compra": 371.0,
-"vertido": 0.0,
-"consumo": 371.0,
-"placas": null
-},
-{
-"t": "2027-01-01T07:15:00",
-"compra": 363.0,
-"vertido": 0.0,
-"consumo": 363.0,
-"placas": null
-},
-{
-"t": "2027-01-01T07:30:00",
-"compra": 360.0,
-"vertido": 0.0,
-"consumo": 360.0,
-"placas": null
-},
-{
-"t": "2027-01-01T07:45:00",
-"compra": 367.0,
-"vertido": 0.0,
-"consumo": 367.0,
-"placas": null
-},
-{
-"t": "2027-01-01T08:00:00",
-"compra": 371.0,
-"vertido": 0.0,
-"consumo": 371.0,
-"placas": null
-},
-{
-"t": "2027-01-01T08:15:00",
-"compra": 371.0,
-"vertido": 0.0,
-"consumo": 371.0,
-"placas": 0.0
-},
-{
-"t": "2027-01-01T08:30:00",
-"compra": 371.0,
-"vertido": 0.0,
-"consumo": 372.0,
-"placas": 1.0
-},
-{
-"t": "2027-01-01T08:45:00",
-"compra": 35.0,
-"vertido": 0.0,
-"consumo": 70.0,
-"placas": 35.0
-},
-{
-"t": "2027-01-01T09:00:00",
-"compra": 0.0,
-"vertido": 74.0,
-"consumo": 67.0,
-"placas": 141.0
-},
-{
-"t": "2027-01-01T09:15:00",
-"compra": 184.0,
-"vertido": 15.0,
-"consumo": 403.0,
-"placas": 234.0
-},
-{
-"t": "2027-01-01T09:30:00",
-"compra": 59.0,
-"vertido": 0.0,
-"consumo": 383.0,
-"placas": 324.0
-},
-{
-"t": "2027-01-01T09:45:00",
-"compra": 3.0,
-"vertido": 12.0,
-"consumo": 375.0,
-"placas": 384.0
-},
-{
-"t": "2027-01-01T10:00:00",
-"compra": 63.0,
-"vertido": 43.0,
-"consumo": 455.0,
-"placas": 435.0
-},
-{
-"t": "2027-01-01T10:15:00",
-"compra": 43.0,
-"vertido": 113.0,
-"consumo": 409.0,
-"placas": 479.0
-},
-{
-"t": "2027-01-01T10:30:00",
-"compra": 0.0,
-"vertido": 180.0,
-"consumo": 327.0,
-"placas": 507.0
-},
-{
-"t": "2027-01-01T10:45:00",
-"compra": 0.0,
-"vertido": 219.0,
-"consumo": 320.0,
-"placas": 539.0
-},
-{
-"t": "2027-01-01T11:00:00",
-"compra": 117.0,
-"vertido": 74.0,
-"consumo": 606.0,
-"placas": 563.0
-},
-{
-"t": "2027-01-01T11:15:00",
-"compra": 0.0,
-"vertido": 406.0,
-"consumo": 178.0,
-"placas": 584.0
-},
-{
-"t": "2027-01-01T11:30:00",
-"compra": 0.0,
-"vertido": 438.0,
-"consumo": 170.0,
-"placas": 608.0
-},
-{
-"t": "2027-01-01T11:45:00",
-"compra": 0.0,
-"vertido": 258.0,
-"consumo": 341.0,
-"placas": 599.0
-},
-{
-"t": "2027-01-01T12:00:00",
-"compra": 0.0,
-"vertido": 304.0,
-"consumo": 297.0,
-"placas": 601.0
-},
-{
-"t": "2027-01-01T12:15:00",
-"compra": 0.0,
-"vertido": 547.0,
-"consumo": 68.0,
-"placas": 615.0
-},
-{
-"t": "2027-01-01T12:30:00",
-"compra": 0.0,
-"vertido": 555.0,
-"consumo": 63.0,
-"placas": 618.0
-},
-{
-"t": "2027-01-01T12:45:00",
-"compra": 0.0,
-"vertido": 430.0,
-"consumo": 264.0,
-"placas": 694.0
-},
-{
-"t": "2027-01-01T13:00:00",
-"compra": 0.0,
-"vertido": 453.0,
-"consumo": 268.0,
-"placas": 721.0
-},
-{
-"t": "2027-01-01T13:15:00",
-"compra": 0.0,
-"vertido": 734.0,
-"consumo": 70.0,
-"placas": 804.0
-},
-{
-"t": "2027-01-01T13:30:00",
-"compra": 0.0,
-"vertido": 625.0,
-"consumo": 82.0,
-"placas": 707.0
-},
-{
-"t": "2027-01-01T13:45:00",
-"compra": 4.0,
-"vertido": 430.0,
-"consumo": 338.0,
-"placas": 764.0
-},
-{
-"t": "2027-01-01T14:00:00",
-"compra": 0.0,
-"vertido": 207.0,
-"consumo": 593.0,
-"placas": 800.0
-},
-{
-"t": "2027-01-01T14:15:00",
-"compra": 0.0,
-"vertido": 230.0,
-"consumo": 565.0,
-"placas": 795.0
-},
-{
-"t": "2027-01-01T14:30:00",
-"compra": 82.0,
-"vertido": 168.0,
-"consumo": 589.0,
-"placas": 675.0
-},
-{
-"t": "2027-01-01T14:45:00",
-"compra": 0.0,
-"vertido": 422.0,
-"consumo": 161.0,
-"placas": 583.0
-},
-{
-"t": "2027-01-01T15:00:00",
-"compra": 0.0,
-"vertido": 516.0,
-"consumo": 82.0,
-"placas": 598.0
-},
-{
-"t": "2027-01-01T15:15:00",
-"compra": 0.0,
-"vertido": 406.0,
-"consumo": 174.0,
-"placas": 580.0
-},
-{
-"t": "2027-01-01T15:30:00",
-"compra": 0.0,
-"vertido": 301.0,
-"consumo": 186.0,
-"placas": 487.0
-},
-{
-"t": "2027-01-01T15:45:00",
-"compra": 0.0,
-"vertido": 258.0,
-"consumo": 52.0,
-"placas": 310.0
-},
-{
-"t": "2027-01-01T16:00:00",
-"compra": 16.0,
-"vertido": 175.0,
-"consumo": 226.0,
-"placas": 385.0
-},
-{
-"t": "2027-01-01T16:15:00",
-"compra": 0.0,
-"vertido": 360.0,
-"consumo": 161.0,
-"placas": 521.0
-},
-{
-"t": "2027-01-01T16:30:00",
-"compra": 0.0,
-"vertido": 359.0,
-"consumo": 74.0,
-"placas": 433.0
-},
-{
-"t": "2027-01-01T16:45:00",
-"compra": 54.0,
-"vertido": 102.0,
-"consumo": 196.0,
-"placas": 244.0
-},
 {
 "t": "2027-01-01T17:00:00",
 "compra": 4.0,
@@ -675,6 +283,398 @@
 "vertido": 0.0,
 "consumo": 203.0,
 "placas": null
+},
+{
+"t": "2027-01-02T03:00:00",
+"compra": 191.0,
+"vertido": 0.0,
+"consumo": 191.0,
+"placas": null
+},
+{
+"t": "2027-01-02T03:15:00",
+"compra": 70.0,
+"vertido": 0.0,
+"consumo": 70.0,
+"placas": null
+},
+{
+"t": "2027-01-02T03:30:00",
+"compra": 286.0,
+"vertido": 0.0,
+"consumo": 286.0,
+"placas": null
+},
+{
+"t": "2027-01-02T03:45:00",
+"compra": 70.0,
+"vertido": 0.0,
+"consumo": 70.0,
+"placas": null
+},
+{
+"t": "2027-01-02T04:00:00",
+"compra": 156.0,
+"vertido": 0.0,
+"consumo": 156.0,
+"placas": null
+},
+{
+"t": "2027-01-02T04:15:00",
+"compra": 235.0,
+"vertido": 0.0,
+"consumo": 235.0,
+"placas": null
+},
+{
+"t": "2027-01-02T04:30:00",
+"compra": 70.0,
+"vertido": 0.0,
+"consumo": 70.0,
+"placas": null
+},
+{
+"t": "2027-01-02T04:45:00",
+"compra": 265.0,
+"vertido": 0.0,
+"consumo": 265.0,
+"placas": null
+},
+{
+"t": "2027-01-02T05:00:00",
+"compra": 102.0,
+"vertido": 0.0,
+"consumo": 102.0,
+"placas": null
+},
+{
+"t": "2027-01-02T05:15:00",
+"compra": 106.0,
+"vertido": 0.0,
+"consumo": 106.0,
+"placas": null
+},
+{
+"t": "2027-01-02T05:30:00",
+"compra": 253.0,
+"vertido": 0.0,
+"consumo": 253.0,
+"placas": null
+},
+{
+"t": "2027-01-02T05:45:00",
+"compra": 75.0,
+"vertido": 0.0,
+"consumo": 75.0,
+"placas": null
+},
+{
+"t": "2027-01-02T06:00:00",
+"compra": 175.0,
+"vertido": 0.0,
+"consumo": 175.0,
+"placas": null
+},
+{
+"t": "2027-01-02T06:15:00",
+"compra": 152.0,
+"vertido": 0.0,
+"consumo": 152.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-02T06:30:00",
+"compra": 121.0,
+"vertido": 0.0,
+"consumo": 121.0,
+"placas": null
+},
+{
+"t": "2027-01-02T06:45:00",
+"compra": 227.0,
+"vertido": 0.0,
+"consumo": 227.0,
+"placas": null
+},
+{
+"t": "2027-01-02T07:00:00",
+"compra": 74.0,
+"vertido": 0.0,
+"consumo": 74.0,
+"placas": null
+},
+{
+"t": "2027-01-02T07:15:00",
+"compra": 262.0,
+"vertido": 0.0,
+"consumo": 262.0,
+"placas": null
+},
+{
+"t": "2027-01-02T07:30:00",
+"compra": 93.0,
+"vertido": 0.0,
+"consumo": 93.0,
+"placas": null
+},
+{
+"t": "2027-01-02T07:45:00",
+"compra": 149.0,
+"vertido": 0.0,
+"consumo": 149.0,
+"placas": null
+},
+{
+"t": "2027-01-02T08:00:00",
+"compra": 191.0,
+"vertido": 0.0,
+"consumo": 191.0,
+"placas": null
+},
+{
+"t": "2027-01-02T08:15:00",
+"compra": 71.0,
+"vertido": 0.0,
+"consumo": 71.0,
+"placas": null
+},
+{
+"t": "2027-01-02T08:30:00",
+"compra": 289.0,
+"vertido": 0.0,
+"consumo": 289.0,
+"placas": null
+},
+{
+"t": "2027-01-02T08:45:00",
+"compra": 66.0,
+"vertido": 0.0,
+"consumo": 66.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-02T09:00:00",
+"compra": 203.0,
+"vertido": 0.0,
+"consumo": 203.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-02T09:15:00",
+"compra": 137.0,
+"vertido": 0.0,
+"consumo": 134.0,
+"placas": 0.0
+},
+{
+"t": "2027-01-02T09:30:00",
+"compra": 101.0,
+"vertido": 0.0,
+"consumo": 119.0,
+"placas": 18.0
+},
+{
+"t": "2027-01-02T09:45:00",
+"compra": 208.0,
+"vertido": 0.0,
+"consumo": 245.0,
+"placas": 37.0
+},
+{
+"t": "2027-01-02T10:00:00",
+"compra": 105.0,
+"vertido": 0.0,
+"consumo": 170.0,
+"placas": 65.0
+},
+{
+"t": "2027-01-02T10:15:00",
+"compra": 391.0,
+"vertido": 0.0,
+"consumo": 516.0,
+"placas": 125.0
+},
+{
+"t": "2027-01-02T10:30:00",
+"compra": 27.0,
+"vertido": 94.0,
+"consumo": 320.0,
+"placas": 387.0
+},
+{
+"t": "2027-01-02T10:45:00",
+"compra": 90.0,
+"vertido": 47.0,
+"consumo": 450.0,
+"placas": 407.0
+},
+{
+"t": "2027-01-02T11:00:00",
+"compra": 164.0,
+"vertido": 15.0,
+"consumo": 515.0,
+"placas": 366.0
+},
+{
+"t": "2027-01-02T11:15:00",
+"compra": 8.0,
+"vertido": 196.0,
+"consumo": 182.0,
+"placas": 370.0
+},
+{
+"t": "2027-01-02T11:30:00",
+"compra": 4.0,
+"vertido": 269.0,
+"consumo": 165.0,
+"placas": 430.0
+},
+{
+"t": "2027-01-02T11:45:00",
+"compra": 0.0,
+"vertido": 242.0,
+"consumo": 127.0,
+"placas": 369.0
+},
+{
+"t": "2027-01-02T12:00:00",
+"compra": 7.0,
+"vertido": 309.0,
+"consumo": 132.0,
+"placas": 434.0
+},
+{
+"t": "2027-01-02T12:15:00",
+"compra": 4.0,
+"vertido": 184.0,
+"consumo": 206.0,
+"placas": 386.0
+},
+{
+"t": "2027-01-02T12:30:00",
+"compra": 0.0,
+"vertido": 500.0,
+"consumo": 80.0,
+"placas": 580.0
+},
+{
+"t": "2027-01-02T12:45:00",
+"compra": 0.0,
+"vertido": 386.0,
+"consumo": 224.0,
+"placas": 610.0
+},
+{
+"t": "2027-01-02T13:00:00",
+"compra": 0.0,
+"vertido": 500.0,
+"consumo": 63.0,
+"placas": 563.0
+},
+{
+"t": "2027-01-02T13:15:00",
+"compra": 0.0,
+"vertido": 313.0,
+"consumo": 256.0,
+"placas": 569.0
+},
+{
+"t": "2027-01-02T13:30:00",
+"compra": 0.0,
+"vertido": 387.0,
+"consumo": 84.0,
+"placas": 471.0
+},
+{
+"t": "2027-01-02T13:45:00",
+"compra": 12.0,
+"vertido": 246.0,
+"consumo": 215.0,
+"placas": 449.0
+},
+{
+"t": "2027-01-02T14:00:00",
+"compra": 0.0,
+"vertido": 422.0,
+"consumo": 70.0,
+"placas": 492.0
+},
+{
+"t": "2027-01-02T14:15:00",
+"compra": 23.0,
+"vertido": 226.0,
+"consumo": 185.0,
+"placas": 388.0
+},
+{
+"t": "2027-01-02T14:30:00",
+"compra": 0.0,
+"vertido": 207.0,
+"consumo": 135.0,
+"placas": 342.0
+},
+{
+"t": "2027-01-02T14:45:00",
+"compra": 36.0,
+"vertido": 184.0,
+"consumo": 154.0,
+"placas": 302.0
+},
+{
+"t": "2027-01-02T15:00:00",
+"compra": 7.0,
+"vertido": 93.0,
+"consumo": 143.0,
+"placas": 229.0
+},
+{
+"t": "2027-01-02T15:15:00",
+"compra": 32.0,
+"vertido": 75.0,
+"consumo": 106.0,
+"placas": 149.0
+},
+{
+"t": "2027-01-02T15:30:00",
+"compra": 101.0,
+"vertido": 31.0,
+"consumo": 196.0,
+"placas": 126.0
+},
+{
+"t": "2027-01-02T15:45:00",
+"compra": 0.0,
+"vertido": 35.0,
+"consumo": 77.0,
+"placas": 112.0
+},
+{
+"t": "2027-01-02T16:00:00",
+"compra": 117.0,
+"vertido": 24.0,
+"consumo": 205.0,
+"placas": 112.0
+},
+{
+"t": "2027-01-02T16:15:00",
+"compra": 4.0,
+"vertido": 35.0,
+"consumo": 65.0,
+"placas": 96.0
+},
+{
+"t": "2027-01-02T16:30:00",
+"compra": 157.0,
+"vertido": 8.0,
+"consumo": 238.0,
+"placas": 89.0
+},
+{
+"t": "2027-01-02T16:45:00",
+"compra": 7.0,
+"vertido": 19.0,
+"consumo": 80.0,
+"placas": 92.0
 }
 ]
 }
